@@ -20,6 +20,7 @@
 // ===================== GUIDELINES (our knowledge base) =====================
 // These come straight from our "HEARTS Guidelines" spreadsheet (the one we sent to Yale).
 // "text" is exactly what the sheet says the app should tell the patient.
+// Updated Dec 1 with the Yale doctor's comments (new links, his wording, and the heat alert one).
 // "link" is the government page (EPA, CDC, NIH) the guideline came from.
 // If the sheet changes, update this list and redeploy.
 
@@ -29,54 +30,54 @@ const GUIDELINES = [
     title: "Check the air quality every day",
     when: "Every day",
     text: "People with heart failure count as a 'sensitive group' for air pollution. Check the air quality (AQI) every day, using an app like AirNow. Don't wait to feel sick, because for heart patients the first sign can be serious.",
-    source: "EPA Air Quality Guide for Particle Pollution (2015)",
-    link: "https://www.airnow.gov/sites/default/files/2021-03/air-quality-guide_pm_2015_0.pdf",
+    source: "EPA Air Quality Guide for Particle Pollution (2023)",
+    link: "https://www.airnow.gov/publications/activity-guides/air-quality-activity-guide-for-particle-pollution/",
   },
   {
     id: "aqi-101-150",
     title: "AQI 101-150 (orange)",
     when: "AQI 101-150",
-    text: "The air is unhealthy for sensitive groups today. Cut back on long or hard activity outside.",
-    source: "EPA Air Quality Guide for Particle Pollution (2015)",
-    link: "https://www.airnow.gov/sites/default/files/2021-03/air-quality-guide_pm_2015_0.pdf",
+    text: "The air is unhealthy for sensitive groups today, and that includes people with heart failure. Make outdoor activities shorter and easier, and take more breaks. Watch for symptoms like shortness of breath, coughing, or chest pain. If you notice any of them, contact your care team.",
+    source: "EPA Air Quality Guide for Particle Pollution (2023)",
+    link: "https://www.airnow.gov/publications/activity-guides/air-quality-activity-guide-for-particle-pollution/",
   },
   {
     id: "aqi-151-200",
     title: "AQI 151-200 (red)",
     when: "AQI 151-200",
     text: "The air is unhealthy today. Avoid long or hard activity outside. Think about moving it indoors or doing it another day.",
-    source: "EPA Air Quality Guide for Particle Pollution (2015)",
-    link: "https://www.airnow.gov/sites/default/files/2021-03/air-quality-guide_pm_2015_0.pdf",
+    source: "EPA Air Quality Guide for Particle Pollution (2023)",
+    link: "https://www.airnow.gov/publications/activity-guides/air-quality-activity-guide-for-particle-pollution/",
   },
   {
     id: "aqi-201-300",
     title: "AQI 201-300 (purple)",
     when: "AQI 201-300",
     text: "The air is very unhealthy today. Avoid all physical activity outside. Move it indoors or wait until the air is better.",
-    source: "EPA Air Quality Guide for Particle Pollution (2015)",
-    link: "https://www.airnow.gov/sites/default/files/2021-03/air-quality-guide_pm_2015_0.pdf",
+    source: "EPA Air Quality Guide for Particle Pollution (2023)",
+    link: "https://www.airnow.gov/publications/activity-guides/air-quality-activity-guide-for-particle-pollution/",
   },
   {
     id: "aqi-301-plus",
     title: "AQI 301 or higher (maroon)",
     when: "AQI 301 or higher",
-    text: "The air is hazardous today. Stay indoors and keep activity low. Keep the air inside your home as clean as you can.",
-    source: "EPA Air Quality Guide for Particle Pollution (2013)",
-    link: "https://portal.ct.gov/-/media/deep/air/aqi/airqualityguidepm2013pdf.pdf",
+    text: "The air is hazardous today. Avoid all physical activity outside. Stay indoors, keep activity low, and keep the air inside your home as clean as you can.",
+    source: "EPA Air Quality Guide for Particle Pollution (2023)",
+    link: "https://www.airnow.gov/publications/activity-guides/air-quality-activity-guide-for-particle-pollution/",
   },
   {
     id: "aqi-symptoms",
     title: "Symptoms on a bad air day",
     when: "AQI over 100 and the patient has symptoms",
-    text: "On a bad air day, a racing or pounding heartbeat, shortness of breath, or unusual tiredness can mean a serious problem. Contact your care team.",
-    source: "EPA Air Quality Guide for Particle Pollution (2015)",
-    link: "https://www.airnow.gov/sites/default/files/2021-03/air-quality-guide_pm_2015_0.pdf",
+    text: "On a bad air day, a racing or pounding heartbeat, shortness of breath, chest pain, coughing, or unusual tiredness can suggest a serious health problem. Contact your care team.",
+    source: "EPA Air Quality Guide for Particle Pollution (2023)",
+    link: "https://www.airnow.gov/publications/activity-guides/air-quality-activity-guide-for-particle-pollution/",
   },
   {
     id: "heat-daily",
     title: "Check the heat forecast",
-    when: "Warm months; HeatRisk orange or higher",
-    text: "During warm months, check the heat forecast every day. Take steps to stay cool when the heat risk is orange or higher.",
+    when: "Warm months; HeatRisk orange or higher; heat alert",
+    text: "During warm months, check the heat forecast every day. Take steps to stay cool when the heat risk is orange or higher, or when the National Weather Service has a heat alert for your area.",
     source: "CDC - Clinical Overview of Heat and Cardiovascular Disease",
     link: "https://www.cdc.gov/heat-health/hcp/clinical-overview/heat-and-people-with-cardiovascular-disease.html",
   },
@@ -84,7 +85,7 @@ const GUIDELINES = [
     id: "heat-and-air",
     title: "Hot days with bad air",
     when: "Hot day and AQI over 100",
-    text: "Hot days can make the air quality worse too. On hot days, check both the heat forecast and the AQI.",
+    text: "Hot days can make the air quality worse too. On hot days, check both the heat forecast and the air quality index (AQI).",
     source: "CDC - Clinical Overview of Heat and Cardiovascular Disease",
     link: "https://www.cdc.gov/heat-health/hcp/clinical-overview/heat-and-people-with-cardiovascular-disease.html",
   },
@@ -92,15 +93,15 @@ const GUIDELINES = [
     id: "heat-cooling",
     title: "How to stay cool",
     when: "Hot days",
-    text: "Spend time in air conditioning. Even a few hours a day helps. If you don't have AC at home, go to a cool public place like a library or mall. Fans don't prevent heat illness once it's in the high 90s.",
-    source: "CDC - Extreme Heat: A Prevention Guide",
-    link: "http://emergency.cdc.gov/disasters/extremeheat/heat_guide.asp",
+    text: "Spend time in air conditioning. Even a few hours a day helps. If you do not have an air conditioner in your home, consider relocating, as fans lose their effectiveness at preventing heat illnesses once the temperature reaches the high 90s.",
+    source: "CDC - Heat and People without Air Conditioning",
+    link: "https://www.cdc.gov/heat-health/risk-factors/heat-and-low-income.html",
   },
   {
     id: "heat-meds",
     title: "Heart medicines on hot days",
     when: "Hot days; patient takes water pills or blood pressure medicine",
-    text: "Some heart medicines, like water pills, can make heat harder on your body. Don't stop or change any medicine on your own. Ask your care team for a plan for hot days.",
+    text: "Some heart medicines, like water pills, can make heat harder on your body. Don't stop or change any medicine on your own. Ask your doctor for advice on whether to change medication doses on hot days.",
     source: "CDC - Heat and Medications: Guidance for Clinicians",
     link: "https://www.cdc.gov/heat-health/hcp/clinical-guidance/heat-and-medications-guidance-for-clinicians.html",
   },
@@ -109,8 +110,8 @@ const GUIDELINES = [
     title: "Cold weather",
     when: "Cold days",
     text: "Cold weather puts extra strain on the heart. Avoid hard work in the cold, like shoveling snow, unless your doctor says it's OK.",
-    source: "Maine Emergency Management Agency - Cold weather is hard on your heart",
-    link: "https://maine.gov/mema/tips/cold-weather-hard-your-heart",
+    source: "American Heart Association - Cold Weather and Cardiovascular Disease",
+    link: "https://www.heart.org/en/health-topics/consumer-healthcare/what-is-cardiovascular-disease/cold-weather-and-cardiovascular-disease",
   },
   {
     id: "warning-signs",
@@ -132,9 +133,17 @@ const GUIDELINES = [
     id: "call-911",
     title: "When to call 911",
     when: "Any time",
-    text: "Call 911 or go to the emergency room if you faint, have a fast and irregular heartbeat (especially with other symptoms), or have severe crushing chest pain.",
+    text: "Call 911 or go to the emergency room if you faint, have a fast and irregular heartbeat (especially with other symptoms), have severe shortness of breath, or have severe crushing chest pain.",
     source: "NIH MedlinePlus - Heart failure",
     link: "https://medlineplus.gov/ency/article/000158.htm",
+  },
+  {
+    id: "heat-alert",
+    title: "Heat alert from the National Weather Service",
+    when: "NWS Heat Advisory, Extreme Heat Watch, or Extreme Heat Warning for the patient's area",
+    text: "There is a heat alert for your area. Avoid being outside, especially in the middle of the day, and stay in air conditioning as much as you can. If you don't have air conditioning, find a cooling center near you.",
+    source: "National Weather Service - Heat Watches, Warnings, and Advisories",
+    link: "https://www.weather.gov/safety/heat-ww",
   },
 ];
 
@@ -229,6 +238,9 @@ function describeConditions(environment) {
   if (environment.aqi != null) text += "The air quality index (AQI) is " + Math.round(environment.aqi) + ". ";
   if (environment.temperatureF != null) text += "The temperature is " + Math.round(environment.temperatureF) + "F. ";
   if (environment.heatIndexF != null) text += "It feels like " + Math.round(environment.heatIndexF) + "F. ";
+  if (environment.heatAlert == 1) text += "The National Weather Service has a heat alert for this area. ";
+  if (environment.coldAlert == 1) text += "The National Weather Service has a cold or winter weather alert for this area. ";
+  if (environment.airAlert == 1) text += "There is an air quality alert for this area. ";
   return text;
 }
 
@@ -689,11 +701,16 @@ async function findGuidelines(env, question, environment, twin) {
   }));
   results.sort((a, b) => b.score - a.score);
 
-  // If the air is unhealthy, always include the guideline for today's AQI level
+  // Always put these first when they apply:
+  //   - a heat alert from the National Weather Service (the Yale doctor asked for this)
+  //   - the guideline for today's AQI level when the air is unhealthy
+  const mustUse = [];
+  if (environment.heatAlert == 1) mustUse.push("heat-alert");
   const aqiId = aqiGuidelineFor(environment.aqi);
-  if (aqiId != null) {
-    const aqiResult = results.find((r) => r.guideline.id == aqiId);
-    results = [aqiResult].concat(results.filter((r) => r != aqiResult));
+  if (aqiId != null) mustUse.push(aqiId);
+  for (const id of mustUse.reverse()) {
+    const found = results.find((r) => r.guideline.id == id);
+    results = [found].concat(results.filter((r) => r != found));
   }
 
   return results.slice(0, NUMBER_OF_GUIDELINES_TO_USE);
