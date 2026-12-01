@@ -21,9 +21,16 @@ final class HeatIndexSource: ExposomeSource {
 
         guard let t = temp, let h = humidity else { return nil }
 
-        // Heat index is only meaningful when it's hot. Below 80°F return nil so
-        // the dashboard shows "Not available" rather than a misleading number.
-        guard t.numericValue >= 80 else { return nil }
+        // Below 80°F there's no heat stress, so "feels like" is just the temperature (NWS does the same)
+        guard t.numericValue >= 80 else {
+            return ExposomeReading(
+                factor: .heatIndex,
+                numericValue: t.numericValue,
+                displayValue: String(format: "%.0f°F", t.numericValue),
+                timestamp: t.timestamp,
+                detail: "Not hot enough for heat stress right now."
+            )
+        }
 
         let hi = heatIndex(tempF: t.numericValue, rh: h.numericValue)
         return ExposomeReading(
