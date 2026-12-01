@@ -1,25 +1,17 @@
 import AVFoundation
 import Observation
 
-// Voice mode: reads HEARTS answers out loud.
-// Main voice: Google Gemini text-to-speech through our agent (POST /speak). It sounds like a real,
-// calm older woman. If there's no internet or Gemini fails, we fall back to Apple's built-in voice.
+// Voice mode: reads HEARTS answers out loud with the iPad's built-in voices (instant, works offline).
+// We pick a calm, older-sounding woman's voice and slow it down a little so it's easy to follow.
+// (We tried a Google Gemini voice, but it took too long to start talking, so we went back to this.)
 // Turn it on in Settings.
 @Observable
 @MainActor
-final class VoiceReader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+final class VoiceReader: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = VoiceReader()
 
     var isSpeaking = false
-    var isLoading = false          // waiting for Gemini to make the audio
     private let synthesizer = AVSpeechSynthesizer()
-    private var player: AVAudioPlayer?
-    private var speakTask: Task<Void, Never>?
-
-    // "" = Gemini voice (default). Anything else = an Apple voice picked in Settings.
-    var usesGemini: Bool {
-        (UserDefaults.standard.string(forKey: "voiceId") ?? "").isEmpty
-    }
 
     // Calm, older-sounding voices first. Martha and Susan sound the most like a calm older woman.
     private let favoriteNames = ["Martha", "Susan", "Serena", "Kate", "Moira", "Karen", "Fiona", "Ava", "Allison", "Samantha"]
@@ -51,7 +43,7 @@ final class VoiceReader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDel
 
     // The voice picked in Settings, or the best one we can find
     var chosenVoice: AVSpeechSynthesisVoice? {
-        if let id = UserDefaults.standard.string(forKey: "voiceId"), !id.isEmpty, id != "gemini",
+        if let id = UserDefaults.standard.string(forKey: "voiceId"), !id.isEmpty,
            let voice = AVSpeechSynthesisVoice(identifier: id) {
             return voice
         }
@@ -65,46 +57,7 @@ final class VoiceReader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDel
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
 
-        if usesGemini {
-            isLoading = true
-            isSpeaking = true
-            speakTask = Task {
-                do {
-                    let audio = try await geminiAudio(for: cleanUp(text))
-                    if Task.isCancelled { return }
-                    let newPlayer = try AVAudioPlayer(data: audio)
-                    newPlayer.delegate = self
-                    newPlayer.enableRate = true
-                    let speed = UserDefaults.standard.object(forKey: "voiceSpeed") as? Double ?? 0.85
-                    newPlayer.rate = Float(min(max(speed + 0.15, 0.7), 1.2))   // 0.85 in Settings = normal speed
-                    player = newPlayer
-                    isLoading = false
-                    newPlayer.play()
-                } catch {
-                    if Task.isCancelled { return }
-                    // No internet or Gemini is busy: use the Apple voice instead
-                    isLoading = false
-                    speakWithApple(text)
-                }
-            }
-        } else {
-            speakWithApple(text)
-        }
-    }
-
-    // Asks our agent to turn the text into audio (a WAV file)
-    private func geminiAudio(for text: String) async throws -> Data {
-        let url = heartsAgentURL.deletingLastPathComponent().appendingPathComponent("speak")
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 45
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["text": text])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw HeartsAgentError(message: "Voice failed")
-        }
-        return data
+        speakWithApple(text)
     }
 
     private func speakWithApple(_ text: String) {
@@ -120,14 +73,9 @@ final class VoiceReader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDel
     }
 
     func stop() {
-        speakTask?.cancel()
-        speakTask = nil
-        player?.stop()
-        player = nil
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
-        isLoading = false
         isSpeaking = false
     }
 
@@ -143,10 +91,6 @@ final class VoiceReader: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDel
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.isSpeaking = false }
-    }
-
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in self.isSpeaking = false }
     }
 
