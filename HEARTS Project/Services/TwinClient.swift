@@ -31,28 +31,24 @@ struct TwinClient {
         return reply.risk
     }
 
+    // Saves a profile the patient typed in. The care website shows it right away.
+    func saveProfile(_ form: ProfileForm) async throws -> Twin {
+        try await post("twin/profile", body: form.body)
+    }
+
+    // Saves today's weight
+    func saveWeight(for patientId: String, pounds: Double) async throws -> Twin {
+        try await post("twin/weight", body: ["patientId": patientId, "pounds": pounds])
+    }
+
     // Puts the demo patients' pretend weeks back
     func resetDemo() async throws {
         let _: [String: Bool] = try await post("twin/reset", body: [:])
     }
 
-    // MARK: - Care team (caregiver screen)
-
-    // Every patient with their risk and last question
-    func careOverview() async throws -> [CarePatient] {
-        let overview: CareOverview = try await get("care/overview")
-        return overview.patients
-    }
-
-    // Questions newer than "after" (0 = the latest 50)
-    func careFeed(after: Int) async throws -> [CareQuestion] {
-        let feed: CareFeed = try await get("care/feed?after=\(after)")
-        return feed.questions
-    }
-
-    // The care team website (open in Safari to show on a big screen)
-    var careWebsite: URL {
-        URL(string: "care", relativeTo: baseURL)!.absoluteURL
+    // The clinician website (doctors and nurses review patients and their questions there)
+    var clinicianWebsite: URL {
+        URL(string: "clinician", relativeTo: baseURL)!.absoluteURL
     }
 
     // MARK: - Sending requests
