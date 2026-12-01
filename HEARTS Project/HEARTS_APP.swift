@@ -8,6 +8,11 @@ import SwiftUI
 
 @main
 struct HEARTSApp: App {
+    init() {
+        // Lets HEARTS show notifications even while the app is open
+        NotificationManager.shared.setUp()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
