@@ -16,6 +16,7 @@ final class ExposomeService {
     private let light     = LightPollutionSource()
     private let green     = GreenSpaceSource()
     private let pollen    = PollenSource()
+    private let alerts    = WeatherAlertsSource()
 
     private var lastFetchKey: String?
 
@@ -34,7 +35,9 @@ final class ExposomeService {
             (.ambientNoise,   noise),
             (.lightPollution, light),
             (.greenSpace,     green),
-            (.pollen,         pollen)
+            (.pollen,         pollen),
+            (.ozone,          airNow),
+            (.weatherAlerts,  alerts)
         ]
     }
 
@@ -84,7 +87,12 @@ final class ExposomeService {
             (.temperature, "temperatureF"),
             (.humidity,    "humidityPercent"),
             (.heatIndex,   "heatIndexF"),
-            (.pollen,      "pollen")
+            (.pollen,      "pollen"),
+            (.ozone,       "ozone"),
+            (.ambientNoise, "noiseDb"),
+            (.greenSpace,  "greenSpacePercent"),
+            (.lightPollution, "lightBortle"),
+            (.weatherAlerts, "activeWeatherAlerts")
         ]
         var env: [String: Double] = [:]
         for (factor, key) in keys {
