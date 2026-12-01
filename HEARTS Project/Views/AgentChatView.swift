@@ -356,13 +356,14 @@ enum RedFlag {
     static func check(_ text: String) -> String? {
         let t = text.lowercased()
         let emergency = ["chest pain", "chest hurts", "chest pressure", "faint", "passed out", "pass out",
-                         "can't breathe", "cant breathe", "cannot breathe", "can not breathe", "struggling to breathe"]
+                         "can't breathe", "cant breathe", "cannot breathe", "can not breathe", "struggling to breathe",
+                         "severe shortness of breath", "severely short of breath", "very short of breath"]
         let callCareTeam = ["short of breath", "shortness of breath", "trouble breathing", "hard to breathe",
                             "swollen", "swelling", "gained weight", "weight gain", "gained 2", "gained 3", "gained 5",
                             "dizzy", "light headed", "lightheaded", "racing heart", "heart is racing", "pounding heart"]
 
         if emergency.contains(where: { t.contains($0) }) {
-            return "Please call 911 now or have someone take you to the emergency room. Chest pain, fainting, or not being able to breathe needs help right away. HEARTS can't help with this."
+            return "Please call 911 now or have someone take you to the emergency room. Chest pain, fainting, or severe shortness of breath needs help right away. HEARTS can't help with this."
         }
         if callCareTeam.contains(where: { t.contains($0) }) {
             return "Please call your heart care team today. Shortness of breath, swelling, sudden weight gain (2 to 3 pounds in a day or 5 in a week), or dizziness can mean your heart failure is getting worse. If it gets bad or you have chest pain, call 911."
