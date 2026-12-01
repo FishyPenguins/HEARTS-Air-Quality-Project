@@ -20,7 +20,7 @@ struct AlertsView: View {
                     Button(action: actions.openSettings) {
                         DarkCard(title: "Turn on notifications", showsArrow: true) {
                             Text("Get a notification when the air is bad, it's very hot or cold, or the weather service sends an alert for your area.")
-                                .font(.title3)
+                                .font(.hearts(.title3))
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -35,21 +35,21 @@ struct AlertsView: View {
                                 .font(.system(size: 40))
                                 .foregroundStyle(.green)
                             Text("No warnings for your area right now.")
-                                .font(.title3)
+                                .font(.hearts(.title3))
                         }
                     }
                     ForEach(store.activeAlerts.indices, id: \.self) { index in
                         let alert = store.activeAlerts[index]
                         HStack(alignment: .top, spacing: 14) {
                             Image(systemName: alert.icon)
-                                .font(.title)
+                                .font(.hearts(.title))
                                 .foregroundStyle(color(alert.color))
                                 .frame(width: 40)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(alert.title)
-                                    .font(.title3.weight(.bold))
+                                    .font(.hearts(.title3, .bold))
                                 Text(alert.detail)
-                                    .font(.body)
+                                    .font(.hearts(.body))
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -64,14 +64,14 @@ struct AlertsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(entry.title)
-                                        .font(.headline)
+                                        .font(.hearts(.headline))
                                     Spacer()
                                     Text(entry.date.formatted(.relative(presentation: .named)))
-                                        .font(.subheadline)
+                                        .font(.hearts(.subheadline))
                                         .foregroundStyle(.secondary)
                                 }
                                 Text(entry.body)
-                                    .font(.body)
+                                    .font(.hearts(.body))
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

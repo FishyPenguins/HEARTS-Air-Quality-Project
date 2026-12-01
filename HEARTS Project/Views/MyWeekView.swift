@@ -26,7 +26,7 @@ struct MyWeekView: View {
                 if days.isEmpty {
                     DarkCard(title: "No days yet") {
                         Text("HEARTS saves the air and weather each day you open the app. Check back tomorrow.")
-                            .font(.title3)
+                            .font(.hearts(.title3))
                             .foregroundStyle(.secondary)
                     }
                 } else {
@@ -49,9 +49,8 @@ struct MyWeekView: View {
 
                 if !days.isEmpty {
                     Text("Day by day")
-                        .font(.title2.weight(.bold))
-                        .fontDesign(.rounded)
-                        .padding(.top, 6)
+                        .font(.hearts(.title2, .bold))
+                            .padding(.top, 6)
                     ForEach(days.reversed()) { day in
                         dayRow(day)
                     }
@@ -89,13 +88,13 @@ struct MyWeekView: View {
                                 .stroke(dayColor(day), style: StrokeStyle(lineWidth: 8, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                             Image(systemName: dayIcon(day))
-                                .font(.headline)
+                                .font(.hearts(.headline))
                                 .foregroundStyle(dayColor(day))
                         }
                         .frame(width: 46, height: 46)
                         Text(day.fullName == "Today" ? "Today" : day.shortName)
                             .font(.subheadline.weight(day.fullName == "Today" ? .heavy : .semibold))
-                            .foregroundStyle(day.fullName == "Today" ? .pink : .white)
+                            .foregroundStyle(day.fullName == "Today" ? heartsRed : .white)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -106,7 +105,7 @@ struct MyWeekView: View {
                 legendDot(.orange, "Bad for you")
                 legendDot(.red, "Unhealthy")
             }
-            .font(.subheadline)
+            .font(.hearts(.subheadline))
             .foregroundStyle(.secondary)
         }
     }
@@ -146,7 +145,7 @@ struct MyWeekView: View {
 
         return DarkCard(title: "Week Summary") {
             Text(summarySentence(goodDays: goodDays, total: withAir.count))
-                .font(.title3)
+                .font(.hearts(.title3))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
             if let best, let aqi = best.aqi {
@@ -174,14 +173,14 @@ struct MyWeekView: View {
     private func summaryRow(_ icon: String, _ color: Color, _ title: String, _ value: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.title2)
+                .font(.hearts(.title2))
                 .foregroundStyle(color)
                 .frame(width: 34)
             Text(title)
-                .font(.title3)
+                .font(.hearts(.title3))
             Spacer()
             Text(value)
-                .font(.title3.weight(.semibold))
+                .font(.hearts(.title3, .semibold))
                 .foregroundStyle(color)
         }
     }
@@ -201,12 +200,12 @@ struct MyWeekView: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     .annotation(position: .top, alignment: .leading) {
                         Text("Bad for you above this line")
-                            .font(.caption)
+                            .font(.hearts(.caption))
                             .foregroundStyle(.secondary)
                     }
             }
             .chartXAxis {
-                AxisMarks { _ in AxisValueLabel().font(.subheadline.weight(.semibold)) }
+                AxisMarks { _ in AxisValueLabel().font(.hearts(.subheadline, .semibold)) }
             }
             .frame(height: 200)
         }
@@ -231,14 +230,14 @@ struct MyWeekView: View {
                 }
             }
             .chartXAxis {
-                AxisMarks { _ in AxisValueLabel().font(.subheadline.weight(.semibold)) }
+                AxisMarks { _ in AxisValueLabel().font(.hearts(.subheadline, .semibold)) }
             }
             .frame(height: 200)
             HStack(spacing: 16) {
                 legendDot(.orange, "Daytime high")
                 legendDot(.cyan, "Nighttime low")
             }
-            .font(.subheadline)
+            .font(.hearts(.subheadline))
             .foregroundStyle(.secondary)
         }
     }
@@ -251,7 +250,7 @@ struct MyWeekView: View {
 
         return DarkCard(title: "Weight") {
             Text("Weigh yourself every morning, after using the bathroom and before breakfast. Gaining 2–3 pounds in a day or 5 pounds in a week can mean fluid is building up.")
-                .font(.body)
+                .font(.hearts(.body))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -269,22 +268,21 @@ struct MyWeekView: View {
 
             if gain >= 5 || (weights.count >= 2 && weights.last!.pounds - weights[weights.count - 2].pounds >= 3) {
                 Label("Your weight went up fast. Please call your care team.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.title3.weight(.semibold))
+                    .font(.hearts(.title3, .semibold))
                     .foregroundStyle(.red)
             } else if let last = weights.last {
                 Text("Last weigh-in: \(Int(last.pounds.rounded())) lb")
-                    .font(.title3.weight(.semibold))
+                    .font(.hearts(.title3, .semibold))
             }
 
             Button {
                 showWeight = true
             } label: {
                 Label("Add today's weight", systemImage: "plus.circle.fill")
-                    .font(.title3.weight(.bold))
+                    .font(.hearts(.title3, .bold))
                     .frame(maxWidth: .infinity, minHeight: 54)
             }
-            .buttonStyle(.glassProminent)
-            .tint(.purple)
+            .buttonStyle(HeartsButtonStyle(color: .purple))
         }
     }
 
@@ -297,15 +295,14 @@ struct MyWeekView: View {
                 .frame(width: 48, height: 48)
                 .overlay {
                     Image(systemName: dayIcon(day))
-                        .font(.headline)
+                        .font(.hearts(.headline))
                         .foregroundStyle(.black.opacity(0.7))
                 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(day.fullName)
-                    .font(.title2.weight(.semibold))
-                    .fontDesign(.rounded)
+                    .font(.hearts(.title2, .semibold))
                 Text(summary(day))
-                    .font(.title3)
+                    .font(.hearts(.title3))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -332,51 +329,45 @@ struct WeightEntrySheet: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 24) {
-                Image(systemName: "scalemass.fill")
-                    .font(.system(size: 60))
-                    .foregroundStyle(.purple)
-                    .padding(.top, 20)
-                Text("Today's weight")
-                    .font(.largeTitle.weight(.bold))
-                    .fontDesign(.rounded)
-                HStack(alignment: .firstTextBaseline) {
-                    TextField("0", text: $pounds)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 64, weight: .bold, design: .rounded))
-                        .multilineTextAlignment(.center)
-                        .frame(width: 200)
-                        .focused($focused)
-                    Text("lb")
-                        .font(.largeTitle.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                Button {
-                    guard let value = Double(pounds) else { return }
-                    saving = true
-                    Task {
-                        await store.saveWeight(value)
-                        dismiss()
-                    }
-                } label: {
-                    Text(saving ? "Saving..." : "Save")
-                        .font(.title2.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 60)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(.purple)
-                .disabled(Double(pounds) == nil || saving)
-                Spacer()
+        VStack(spacing: 24) {
+            SheetHeader(title: "Weight", leftTitle: "Cancel", leftAction: { dismiss() }) {
+                dismiss()
             }
-            .padding(24)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                }
+            Image(systemName: "scalemass.fill")
+                .font(.system(size: 60))
+                .foregroundStyle(.purple)
+            Text("Today's weight")
+                .font(.hearts(.largeTitle, .black))
+            HStack(alignment: .firstTextBaseline) {
+                TextField("0", text: $pounds)
+                    .keyboardType(.decimalPad)
+                    .font(.hearts(size: 64, .black))
+                    .multilineTextAlignment(.center)
+                    .frame(width: 200)
+                    .focused($focused)
+                Text("lb")
+                    .font(.hearts(.largeTitle, .bold))
+                    .foregroundStyle(.secondary)
             }
-            .onAppear { focused = true }
+            Button {
+                guard let value = Double(pounds) else { return }
+                saving = true
+                Task {
+                    await store.saveWeight(value)
+                    dismiss()
+                }
+            } label: {
+                Text(saving ? "Saving..." : "Save")
+            }
+            .buttonStyle(HeartsButtonStyle(color: .purple))
+            .disabled(Double(pounds) == nil || saving)
+            .opacity(Double(pounds) == nil ? 0.5 : 1)
+            .padding(.horizontal, 24)
+            Spacer()
         }
+        .foregroundStyle(.white)
+        .background(Color.black.ignoresSafeArea())
+        .onAppear { focused = true }
         .presentationDetents([.medium, .large])
         .preferredColorScheme(.dark)
     }

@@ -4,6 +4,7 @@ import SwiftUI
 // - Make your own profile and type in your own stats
 // - Switch between your profile and the demo patients
 // Profiles are saved to our digital twin database, so they show up on the clinician website too.
+// Built with our own HEARTS cards instead of Apple's standard list.
 struct ProfileView: View {
     let store: PatientStore
 
@@ -19,88 +20,100 @@ struct ProfileView: View {
     private var myProfile: TwinPatient? { patients.first { $0.id == myProfileId } }
 
     var body: some View {
-        NavigationStack {
-            List {
-                // Who you're looking at right now
-                if let current {
-                    Section {
-                        VStack(spacing: 10) {
-                            InitialsAvatar(name: current.name, color: current.madeInApp == true ? .pink : .gray, size: 90)
-                            Text(current.name)
-                                .font(.title.weight(.bold))
-                                .fontDesign(.rounded)
-                                .multilineTextAlignment(.center)
-                            Text(current.madeInApp == true ? "Your profile" : "Demo patient (not a real person)")
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .listRowBackground(Color.clear)
-                    }
-
-                    Section("Stats") {
-                        statRow("Age", "\(current.age)")
-                        statRow("Heart failure class", "NYHA " + current.nyhaText)
-                        if let ef = current.ef { statRow("Ejection fraction (EF)", "\(ef)%") }
-                        if let weight = current.weight { statRow("Weight", "\(Int(weight.rounded())) lb") }
-                        if let town = current.town { statRow("Town", town) }
-                        statRow("Water pills", current.takesWaterPills ? "Yes" : "No")
-                        statRow("Hospital stay in last 90 days", current.recentHospitalStay ? "Yes" : "No")
-                        if let meds = current.meds, !meds.isEmpty { statRow("Medicines", meds) }
-                    }
-                }
-
-                Section {
-                    Button {
-                        editing = true
-                    } label: {
-                        Label(myProfile == nil ? "Make my own profile" : "Edit my profile",
-                              systemImage: myProfile == nil ? "person.crop.circle.badge.plus" : "pencil.circle.fill")
-                            .font(.title3.weight(.semibold))
-                    }
-                } footer: {
-                    Text("Your profile is saved to the HEARTS clinician website so your doctors can review it. This is a class project, not a medical record.")
-                }
-
-                Section("Switch profile") {
-                    if let myProfile {
-                        profileRow(myProfile, label: "Me")
-                    }
-                    ForEach(patients.filter { $0.madeInApp != true }) { patient in
-                        profileRow(patient, label: nil)
-                    }
-                }
-            }
-            .font(.title3)
-            .navigationTitle("Profile")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .font(.title3.weight(.semibold))
-                }
-            }
-            .navigationDestination(isPresented: $editing) {
+        VStack(spacing: 0) {
+            if editing {
                 ProfileEditorView(store: store, existing: myProfile) {
+                    editing = false
                     Task { patients = (try? await client.patients()) ?? patients }
+                } cancel: {
+                    editing = false
                 }
-            }
-            .task {
-                patients = (try? await client.patients()) ?? []
+            } else {
+                SheetHeader(title: "Profile") { dismiss() }
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if let current { currentCard(current) }
+
+                        Button {
+                            editing = true
+                        } label: {
+                            Label(myProfile == nil ? "Make my own profile" : "Edit my profile",
+                                  systemImage: myProfile == nil ? "person.crop.circle.badge.plus" : "pencil")
+                        }
+                        .buttonStyle(HeartsButtonStyle())
+
+                        Text("Your profile is saved to the HEARTS clinician website so your doctors can review it. This is a class project, not a medical record.")
+                            .font(.hearts(.subheadline))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+
+                        DarkCard(title: "Switch profile") {
+                            if let myProfile {
+                                profileRow(myProfile, label: "Me")
+                            }
+                            ForEach(patients.filter { $0.madeInApp != true }) { patient in
+                                profileRow(patient, label: nil)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 30)
+                    .frame(maxWidth: 760)
+                    .frame(maxWidth: .infinity)
+                }
             }
         }
+        .background(Color.black.ignoresSafeArea())
+        .foregroundStyle(.white)
         .preferredColorScheme(.dark)
+        .task {
+            patients = (try? await client.patients()) ?? []
+        }
     }
 
-    private func statRow(_ name: String, _ value: String) -> some View {
-        HStack(alignment: .top) {
-            Text(name)
-            Spacer()
-            Text(value)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
+    private func currentCard(_ current: TwinPatient) -> some View {
+        DarkCard(title: current.madeInApp == true ? "You" : "Demo patient") {
+            HStack(spacing: 16) {
+                InitialsAvatar(name: current.name, color: current.madeInApp == true ? heartsRed : .gray, size: 76)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(current.name)
+                        .font(.hearts(.title2, .heavy))
+                    Text(current.madeInApp == true ? "Your profile" : "Not a real person")
+                        .font(.hearts(.headline))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.bottom, 6)
+
+            // Stats as little tiles
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                statTile("Age", "\(current.age)")
+                statTile("Heart failure class", "NYHA " + current.nyhaText)
+                if let ef = current.ef { statTile("EF", "\(ef)%") }
+                if let weight = current.weight { statTile("Weight", "\(Int(weight.rounded())) lb") }
+                if let town = current.town { statTile("Town", town) }
+                statTile("Water pills", current.takesWaterPills ? "Yes" : "No")
+                statTile("Hospital, last 90 days", current.recentHospitalStay ? "Yes" : "No")
+            }
+            if let meds = current.meds, !meds.isEmpty {
+                statTile("Medicines", meds)
+            }
         }
+    }
+
+    private func statTile(_ name: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name)
+                .font(.hearts(.subheadline, .semibold))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.hearts(.title3, .heavy))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(white: 0.17), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func profileRow(_ patient: TwinPatient, label: String?) -> some View {
@@ -108,116 +121,184 @@ struct ProfileView: View {
             patientId = patient.id
         } label: {
             HStack(spacing: 14) {
-                InitialsAvatar(name: patient.name, color: patient.madeInApp == true ? .pink : .gray, size: 44)
+                InitialsAvatar(name: patient.name, color: patient.madeInApp == true ? heartsRed : .gray, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(patient.name)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .font(.hearts(.title3, .bold))
                     Text((label.map { $0 + " · " } ?? "") + "Age \(patient.age) · NYHA \(patient.nyhaText)")
-                        .font(.subheadline)
+                        .font(.hearts(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if patient.id == patientId {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.pink)
-                }
+                Image(systemName: patient.id == patientId ? "heart.fill" : "heart")
+                    .font(.title2)
+                    .foregroundStyle(patient.id == patientId ? heartsRed : Color(white: 0.4))
             }
+            .padding(10)
+            .background(patient.id == patientId ? heartsRed.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 18))
         }
+        .buttonStyle(PressableStyle())
     }
 }
 
-// The form for making / editing your own profile
+// The form for making / editing your own profile (our own fields, not Apple's form)
 struct ProfileEditorView: View {
     let store: PatientStore
     let existing: TwinPatient?
     let onSaved: () -> Void
+    let cancel: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @State private var form = ProfileForm()
     @State private var saving = false
     @State private var errorText: String?
 
     private let nyhaWords = [
-        1: "I – No trouble with normal activity",
-        2: "II – A little tired or short of breath with normal activity",
-        3: "III – Tired or short of breath with light activity",
-        4: "IV – Symptoms even at rest"
+        (1, "No trouble with normal activity"),
+        (2, "A little tired or short of breath with normal activity"),
+        (3, "Tired or short of breath with light activity"),
+        (4, "Symptoms even at rest")
     ]
 
     var body: some View {
-        Form {
-            Section("About you") {
-                TextField("Your name", text: $form.name)
-                    .textContentType(.name)
-                Stepper("Age: \(form.age)", value: $form.age, in: 18...110)
-                TextField("Town", text: $form.town)
-                TextField("ZIP code", text: $form.zip)
-                    .keyboardType(.numberPad)
+        VStack(spacing: 0) {
+            SheetHeader(title: existing == nil ? "New profile" : "Edit profile",
+                        leftTitle: "Back", leftAction: cancel) {
+                cancel()
             }
-
-            Section {
-                Picker("Class", selection: $form.nyhaClass) {
-                    ForEach(1...4, id: \.self) { number in
-                        Text(nyhaWords[number] ?? "").tag(number)
+            ScrollView {
+                VStack(spacing: 16) {
+                    DarkCard(title: "About you") {
+                        field("Your name", text: $form.name)
+                        numberRow("Age", value: $form.age, range: 18...110, step: 1, unit: "")
+                        field("Town", text: $form.town)
+                        field("ZIP code", text: $form.zip, keyboard: .numberPad)
                     }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } header: {
-                Text("Heart failure class (NYHA)")
-            } footer: {
-                Text("Pick the one that sounds most like you, or ask your doctor.")
-            }
 
-            Section {
-                Toggle("I know my EF", isOn: $form.knowsEF)
-                if form.knowsEF {
-                    Stepper("EF: \(form.ef)%", value: $form.ef, in: 10...75, step: 5)
-                }
-            } header: {
-                Text("Ejection fraction (EF)")
-            } footer: {
-                Text("EF is how much blood your heart pumps out with each beat. A normal EF is 50% or higher. Your doctor can tell you yours.")
-            }
+                    DarkCard(title: "Heart failure class") {
+                        Text("Pick the one that sounds most like you, or ask your doctor.")
+                            .font(.hearts(.subheadline))
+                            .foregroundStyle(.secondary)
+                        ForEach(nyhaWords, id: \.0) { number, words in
+                            Button {
+                                form.nyhaClass = number
+                            } label: {
+                                HStack(spacing: 14) {
+                                    Text(["I", "II", "III", "IV"][number - 1])
+                                        .font(.hearts(.title3, .black))
+                                        .frame(width: 44, height: 44)
+                                        .background(form.nyhaClass == number ? heartsRed : Color(white: 0.22), in: Circle())
+                                    Text(words)
+                                        .font(.hearts(.headline, .semibold))
+                                        .multilineTextAlignment(.leading)
+                                    Spacer()
+                                }
+                                .padding(8)
+                                .background(form.nyhaClass == number ? heartsRed.opacity(0.12) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 16))
+                            }
+                            .buttonStyle(PressableStyle())
+                        }
+                    }
 
-            Section("Weight and medicines") {
-                HStack {
-                    TextField("Weight", text: $form.weight)
-                        .keyboardType(.decimalPad)
-                    Text("lb").foregroundStyle(.secondary)
-                }
-                TextField("Medicines (like furosemide, metoprolol)", text: $form.meds, axis: .vertical)
-                    .lineLimit(1...4)
-                Toggle("I take water pills", isOn: $form.takesWaterPills)
-                Toggle("I was in the hospital in the last 90 days", isOn: $form.recentHospitalStay)
-            }
+                    DarkCard(title: "Ejection fraction (EF)") {
+                        Toggle(isOn: $form.knowsEF) {
+                            Text("I know my EF")
+                                .font(.hearts(.title3, .semibold))
+                        }
+                        .toggleStyle(HeartsToggleStyle())
+                        if form.knowsEF {
+                            numberRow("EF", value: $form.ef, range: 10...75, step: 5, unit: "%")
+                        }
+                        Text("EF is how much blood your heart pumps out with each beat. A normal EF is 50% or higher. Your doctor can tell you yours.")
+                            .font(.hearts(.subheadline))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
-            if let errorText {
-                Section {
-                    Text(errorText).foregroundStyle(.red)
-                }
-            }
+                    DarkCard(title: "Weight and medicines") {
+                        field("Weight (lb)", text: $form.weight, keyboard: .decimalPad)
+                        field("Medicines (like furosemide, metoprolol)", text: $form.meds)
+                        Toggle(isOn: $form.takesWaterPills) {
+                            Text("I take water pills")
+                                .font(.hearts(.title3, .semibold))
+                        }
+                        .toggleStyle(HeartsToggleStyle())
+                        Toggle(isOn: $form.recentHospitalStay) {
+                            Text("I was in the hospital in the last 90 days")
+                                .font(.hearts(.title3, .semibold))
+                        }
+                        .toggleStyle(HeartsToggleStyle())
+                    }
 
-            Section {
-                Button {
-                    save()
-                } label: {
-                    Text(saving ? "Saving..." : "Save profile")
-                        .font(.title3.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 50)
+                    if let errorText {
+                        Text(errorText)
+                            .font(.hearts(.headline))
+                            .foregroundStyle(heartsRed)
+                    }
+
+                    Button {
+                        save()
+                    } label: {
+                        Text(saving ? "Saving..." : "Save profile")
+                    }
+                    .buttonStyle(HeartsButtonStyle())
+                    .disabled(!form.isReady || saving)
+                    .opacity(form.isReady ? 1 : 0.5)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(.pink)
-                .disabled(!form.isReady || saving)
-                .listRowBackground(Color.clear)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 30)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
-        .font(.title3)
-        .navigationTitle(existing == nil ? "New profile" : "Edit profile")
         .onAppear {
             if let existing { form = ProfileForm(patient: existing) }
+        }
+    }
+
+    // A text box in our style
+    private func field(_ label: String, text: Binding<String>, keyboard: UIKeyboardType = .default) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.hearts(.subheadline, .semibold))
+                .foregroundStyle(.secondary)
+            TextField("", text: text)
+                .font(.hearts(.title3, .semibold))
+                .keyboardType(keyboard)
+                .padding(14)
+                .background(Color(white: 0.17), in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+
+    // A number with big - and + buttons (easier than Apple's small stepper)
+    private func numberRow(_ label: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int, unit: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.hearts(.title3, .semibold))
+            Spacer()
+            Button {
+                value.wrappedValue = max(range.lowerBound, value.wrappedValue - step)
+            } label: {
+                Image(systemName: "minus")
+                    .font(.title3.weight(.bold))
+                    .frame(width: 48, height: 48)
+                    .background(Color(white: 0.22), in: Circle())
+            }
+            .buttonStyle(PressableStyle())
+            Text("\(value.wrappedValue)\(unit)")
+                .font(.hearts(.title2, .black))
+                .frame(minWidth: 70)
+            Button {
+                value.wrappedValue = min(range.upperBound, value.wrappedValue + step)
+            } label: {
+                Image(systemName: "plus")
+                    .font(.title3.weight(.bold))
+                    .frame(width: 48, height: 48)
+                    .background(heartsRed, in: Circle())
+            }
+            .buttonStyle(PressableStyle())
         }
     }
 
@@ -228,7 +309,6 @@ struct ProfileEditorView: View {
             do {
                 try await store.saveProfile(form)
                 onSaved()
-                dismiss()
             } catch {
                 errorText = "Couldn't save. Check your internet and try again."
             }
