@@ -68,6 +68,53 @@ final class PatientStore {
         } else {
             await loadTwin()
         }
+
+        // Send a notification if the air, heat, or weather is bad (switches are in Settings)
+        NotificationManager.shared.checkConditions(environment: environment, riskLevel: twin?.risk.level)
+    }
+
+    // MARK: - Weight and profile
+
+    var weights: [TwinWeight] {
+        twin?.weights ?? []
+    }
+
+    func saveWeight(_ pounds: Double) async {
+        if let updated = try? await twinClient.saveWeight(for: patientId, pounds: pounds) {
+            twin = updated
+        }
+    }
+
+    // Saves the patient's own profile and switches the app over to it
+    func saveProfile(_ form: ProfileForm) async throws {
+        let saved = try await twinClient.saveProfile(form)
+        UserDefaults.standard.set(saved.patient.id, forKey: "myProfileId")
+        UserDefaults.standard.set(saved.patient.id, forKey: "twinPatientId")
+        twin = saved
+        await refresh(force: false)
+    }
+
+    // Live warnings for the Alerts tab (from the weather service + our exposome checks)
+    var activeAlerts: [(icon: String, color: String, title: String, detail: String)] {
+        var list: [(icon: String, color: String, title: String, detail: String)] = []
+        let env = exposome.agentEnvironment
+        if case .available(let reading) = exposome.statuses[.weatherAlerts], let detail = reading.detail,
+           env["heatAlert"] == 1 || env["coldAlert"] == 1 || env["airAlert"] == 1 {
+            list.append(("exclamationmark.triangle.fill", "red", "Weather service alert", detail))
+        }
+        if let aqi = todayAQI, aqi > 100 {
+            list.append(("aqi.high", "orange", "Unhealthy air (AQI \(Int(aqi)))", "Keep time outside short and easy. Watch for shortness of breath, coughing, or chest pain."))
+        }
+        if let feels = todayFeelsLike, feels >= 90 {
+            list.append(("sun.max.fill", "orange", "Hot outside (\(Int(feels.rounded()))°F)", "Stay in air conditioning when you can and rest often."))
+        }
+        if let feels = todayFeelsLike, feels <= 32 {
+            list.append(("snowflake", "blue", "Freezing outside (\(Int(feels.rounded()))°F)", "Dress warm and avoid hard work outside, like shoveling snow."))
+        }
+        if twin?.risk.level == "high" {
+            list.append(("heart.fill", "red", "High risk day", "A few things are adding up today. Take it easy and call your care team if you feel worse."))
+        }
+        return list
     }
 }
 
