@@ -19,8 +19,17 @@ struct RiskBackground: View {
         .ignoresSafeArea()
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private var colors: [Color] {
         let main = riskColor(level)
+        if colorScheme == .dark {
+            return [
+                main.opacity(0.25), .black, Color.blue.opacity(0.12),
+                .black, main.opacity(0.1), .black,
+                Color.blue.opacity(0.08), main.opacity(0.15), .black
+            ]
+        }
         return [
             main.opacity(0.35), .white, Color.blue.opacity(0.15),
             Color.white, main.opacity(0.18), Color.white,
@@ -87,9 +96,97 @@ extension TwinPatient {
         String(name.split(separator: " ").first ?? "")
     }
 
-    // "Margaret Lewis (Bridgeport)" -> "Bridgeport"
+    // "Margaret Lewis (Bridgeport)" -> "Bridgeport" (or the town they typed in their profile)
     var town: String? {
+        if let townName, !townName.isEmpty { return townName }
         guard let start = name.firstIndex(of: "("), let end = name.firstIndex(of: ")") else { return nil }
         return String(name[name.index(after: start)..<end])
     }
+}
+
+// MARK: - Dark "Fitness style" pieces used on the patient screens
+
+// Dark gray card color (same idea as the Apple Fitness cards)
+let cardColor = Color(white: 0.11)
+
+// A rounded dark card with a big title and an optional little arrow in the corner
+struct DarkCard<Content: View>: View {
+    let title: String
+    var showsArrow = false
+    var minHeight: CGFloat = 0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .fontDesign(.rounded)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer()
+                if showsArrow {
+                    Image(systemName: "chevron.right")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, height: 34)
+                        .background(Color(white: 0.22), in: Circle())
+                }
+            }
+            content
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .background(cardColor, in: RoundedRectangle(cornerRadius: 28))
+    }
+}
+
+// Big "Today" title on the left, profile + settings buttons on the right
+struct ScreenHeader: View {
+    let title: String
+    let subtitle: String
+    var patientName: String?
+    let actions: HeaderActions
+
+    var body: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                Text(subtitle)
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(action: actions.openSettings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(Color(white: 0.18), in: Circle())
+            }
+            .accessibilityLabel("Settings")
+            Button(action: actions.openProfile) {
+                Group {
+                    if let patientName {
+                        InitialsAvatar(name: patientName, color: .gray, size: 56)
+                    } else {
+                        Image(systemName: "person.crop.circle.fill")
+                            .font(.system(size: 52))
+                            .foregroundStyle(.white, Color(white: 0.3))
+                    }
+                }
+                .overlay(Circle().stroke(Color(white: 0.3), lineWidth: 3))
+            }
+            .accessibilityLabel("Profile")
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+// What the two buttons in the top right do (PatientHomeView opens the sheets)
+struct HeaderActions {
+    var openProfile: () -> Void = {}
+    var openSettings: () -> Void = {}
 }

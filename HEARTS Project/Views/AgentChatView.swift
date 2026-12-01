@@ -23,6 +23,7 @@ struct AgentChatView: View {
     var showsClose = true
 
     @AppStorage("twinPatientId") private var patientId = "demo-a"
+    @AppStorage("voiceMode") private var voiceMode = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var messages: [ChatMessage] = []
@@ -78,6 +79,7 @@ struct AgentChatView: View {
             }
             .safeAreaInset(edge: .bottom) { inputBar }
             .background(RiskBackground(level: "low"))
+            .onDisappear { VoiceReader.shared.stop() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if showsClose {
@@ -100,6 +102,15 @@ struct AgentChatView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    // Quick on/off for voice mode
+                    Button {
+                        voiceMode.toggle()
+                        if !voiceMode { VoiceReader.shared.stop() }
+                    } label: {
+                        Label("Voice", systemImage: voiceMode ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     }
                 }
                 if !messages.isEmpty {
@@ -235,6 +246,7 @@ struct AgentChatView: View {
         // Safety guardrail: warning signs go straight to the care team / 911, not to the AI
         if let warning = RedFlag.check(question) {
             withAnimation { messages.append(ChatMessage(role: .redFlag, text: warning)) }
+            if voiceMode { VoiceReader.shared.speak(warning) }
             return
         }
 
@@ -250,6 +262,7 @@ struct AgentChatView: View {
                                                 sources: reply.sources, twinLevel: reply.twin?.level))
                 }
                 answers += 1
+                if voiceMode { VoiceReader.shared.speak(reply.answer) }
             } catch {
                 withAnimation {
                     messages.append(ChatMessage(role: .error,
@@ -303,6 +316,17 @@ private struct MessageBubble: View {
                 Text(formatted(message.text))
                     .font(.title3)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if message.role == .agent || message.role == .redFlag {
+                    Button {
+                        VoiceReader.shared.speak(message.text)
+                    } label: {
+                        Label("Read out loud", systemImage: "speaker.wave.2.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(message.role == .redFlag ? .white : .pink)
+                }
 
                 if message.role == .agent && !message.sources.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {

@@ -1,68 +1,16 @@
 import SwiftUI
 
-// Picks which version of the app to show.
-// Patients get the simple screen, caregivers get the detailed one.
-// The choice is saved, and can be changed in Settings.
+// First thing the app shows: a short welcome tour the first time, then the patient app.
+// (Doctors and nurses use the clinician website instead of the app.)
 struct RootView: View {
-    @AppStorage("appRole") private var role = ""
     @AppStorage("seenWelcomeTour") private var seenTour = false
 
     var body: some View {
-        switch role {
-        case "patient":
-            if seenTour {
-                PatientHomeView()
-            } else {
-                WelcomeTourView { seenTour = true }
-            }
-        case "caregiver":
-            CaregiverHomeView()
-        default:
-            RoleChooserView()
+        if seenTour {
+            PatientHomeView()
+        } else {
+            WelcomeTourView { seenTour = true }
         }
-    }
-}
-
-// First screen the very first time the app opens
-struct RoleChooserView: View {
-    @AppStorage("appRole") private var role = ""
-
-    var body: some View {
-        VStack(spacing: 22) {
-            Spacer()
-            Image(systemName: "heart.fill")
-                .font(.system(size: 80))
-                .foregroundStyle(LinearGradient(colors: [.red, .pink], startPoint: .top, endPoint: .bottom))
-                .symbolEffect(.pulse, options: .repeating)
-                .padding(28)
-                .glassEffect(.regular, in: Circle())
-            Text("Welcome to HEARTS")
-                .font(.largeTitle.weight(.heavy))
-                .fontDesign(.rounded)
-            Text("Air quality and weather help for people with heart failure.")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Spacer()
-            Text("Who is using the app?")
-                .font(.title2.weight(.semibold))
-            BigButton(title: "I'm a patient", subtitle: "See how today is for you",
-                      icon: "person.fill", colors: [.blue, .indigo]) {
-                role = "patient"
-            }
-            BigButton(title: "I'm a caregiver", subtitle: "Watch over your patients",
-                      icon: "stethoscope", colors: [.teal, .green]) {
-                role = "caregiver"
-            }
-            Text("You can change this later in Settings.")
-                .font(.body)
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-        .padding(24)
-        .frame(maxWidth: 600)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RiskBackground(level: "low"))
     }
 }
 
@@ -122,11 +70,13 @@ struct WelcomeTourView: View {
 
     private let pages = [
         ("sun.max.fill", Color.orange, "See how today is for you",
-         "One big card tells you if today looks good, if you should take it easy, or if you should be careful."),
+         "The Heart Check card tells you if today looks good, if you should take it easy, or if you should be careful."),
         ("heart.text.square.fill", Color.red, "Ask HEARTS anything",
          "Tap the heart to chat. HEARTS answers using heart failure guidelines, the air and weather around you, and your last week."),
         ("leaf.fill", Color.green, "Your exposome",
-         "Air, heat, cold, humidity, noise, light, green space, and pollen. HEARTS watches all of them together for you.")
+         "Air, heat, cold, humidity, noise, light, green space, and pollen. HEARTS watches all of them together for you."),
+        ("bell.badge.fill", Color.pink, "Alerts and your profile",
+         "Turn on notifications in Settings to hear about bad air and heat. Tap the circle in the top right to add your own profile.")
     ]
 
     var body: some View {
