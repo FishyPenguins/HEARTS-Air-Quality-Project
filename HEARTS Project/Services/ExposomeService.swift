@@ -12,10 +12,8 @@ final class ExposomeService {
     private let noaa: NOAAWeatherSource
     private let airNow    = AirNowSource()
     private let heatIndex: HeatIndexSource
-    private let noise     = AmbientNoiseSource()
-    private let light     = LightPollutionSource()
-    private let green     = GreenSpaceSource()
     private let pollen    = PollenSource()
+    private let alerts    = WeatherAlertsSource()
 
     private var lastFetchKey: String?
 
@@ -31,10 +29,9 @@ final class ExposomeService {
             (.pm25,           airNow),
             (.aqi,            airNow),
             (.heatIndex,      heatIndex),
-            (.ambientNoise,   noise),
-            (.lightPollution, light),
-            (.greenSpace,     green),
-            (.pollen,         pollen)
+            (.pollen,         pollen),
+            (.ozone,          airNow),
+            (.weatherAlerts,  alerts)
         ]
     }
 
@@ -74,6 +71,36 @@ final class ExposomeService {
                 statuses[factor] = status
             }
         }
+    }
+
+    // Today's readings in the format our RAG agent wants (skips anything that didn't load)
+    var agentEnvironment: [String: Double] {
+        let keys: [(ExposomeFactor, String)] = [
+            (.aqi,         "aqi"),
+            (.pm25,        "pm25"),
+            (.temperature, "temperatureF"),
+            (.humidity,    "humidityPercent"),
+            (.heatIndex,   "heatIndexF"),
+            (.pollen,      "pollen"),
+            (.ozone,       "ozone"),
+            (.weatherAlerts, "activeWeatherAlerts")
+        ]
+        var env: [String: Double] = [:]
+        for (factor, key) in keys {
+            if case .available(let reading) = statuses[factor] {
+                env[key] = reading.numericValue
+            }
+        }
+
+        // National Weather Service alerts, as yes(1)/no(0) so the agent can use the right guideline.
+        // The Yale doctor asked us to use NWS heat alerts instead of only our own heat numbers.
+        if case .available(let alerts) = statuses[.weatherAlerts] {
+            let names = (alerts.displayValue + " " + (alerts.detail ?? "")).lowercased()
+            env["heatAlert"] = names.contains("heat") ? 1 : 0
+            env["coldAlert"] = (names.contains("cold") || names.contains("wind chill") || names.contains("winter") || names.contains("freeze")) ? 1 : 0
+            env["airAlert"] = names.contains("air quality") ? 1 : 0
+        }
+        return env
     }
 
     func forceRefresh(location: CLLocation) async {

@@ -1,11 +1,11 @@
 import CoreLocation
 import Foundation
 
-/// Fetches PM2.5 and US AQI from Open-Meteo Air Quality API (free, no key required).
+/// Fetches PM2.5, US AQI, and ground-level ozone from Open-Meteo Air Quality API (free, no key required).
 final class AirNowSource: ExposomeSource {
-    var supportedFactors: [ExposomeFactor] { [.pm25, .aqi] }
+    var supportedFactors: [ExposomeFactor] { [.pm25, .aqi, .ozone] }
 
-    private var cache: [String: (pm25: ExposomeReading?, aqi: ExposomeReading?, date: Date)] = [:]
+    private var cache: [String: (pm25: ExposomeReading?, aqi: ExposomeReading?, ozone: ExposomeReading?, date: Date)] = [:]
     private let cacheTTL: TimeInterval = 3600
 
     private let session: URLSession = {
@@ -19,24 +19,32 @@ final class AirNowSource: ExposomeSource {
     }
 
     func fetch(for factor: ExposomeFactor, at location: CLLocation) async throws -> ExposomeReading? {
-        guard factor == .pm25 || factor == .aqi else { return nil }
+        guard supportedFactors.contains(factor) else { return nil }
 
         let key = cacheKey(for: location)
         if let cached = cache[key], Date().timeIntervalSince(cached.date) < cacheTTL {
-            return factor == .pm25 ? cached.pm25 : cached.aqi
+            return pick(factor, cached.pm25, cached.aqi, cached.ozone)
         }
 
-        let (pm25, aqi) = try await fetchBoth(at: location)
-        cache[key] = (pm25, aqi, Date())
-        return factor == .pm25 ? pm25 : aqi
+        let (pm25, aqi, ozone) = try await fetchAll(at: location)
+        cache[key] = (pm25, aqi, ozone, Date())
+        return pick(factor, pm25, aqi, ozone)
     }
 
-    private func fetchBoth(at location: CLLocation) async throws -> (ExposomeReading?, ExposomeReading?) {
+    private func pick(_ factor: ExposomeFactor, _ pm25: ExposomeReading?, _ aqi: ExposomeReading?, _ ozone: ExposomeReading?) -> ExposomeReading? {
+        switch factor {
+        case .pm25: return pm25
+        case .aqi: return aqi
+        default: return ozone
+        }
+    }
+
+    private func fetchAll(at location: CLLocation) async throws -> (ExposomeReading?, ExposomeReading?, ExposomeReading?) {
         var components = URLComponents(string: "https://air-quality-api.open-meteo.com/v1/air-quality")!
         components.queryItems = [
             URLQueryItem(name: "latitude",  value: String(format: "%.4f", location.coordinate.latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.4f", location.coordinate.longitude)),
-            URLQueryItem(name: "current",   value: "pm2_5,us_aqi"),
+            URLQueryItem(name: "current",   value: "pm2_5,us_aqi,ozone"),
             URLQueryItem(name: "timezone",  value: "auto")
         ]
 
@@ -83,7 +91,20 @@ final class AirNowSource: ExposomeSource {
             )
         }()
 
-        return (pm25Reading, aqiReading)
+        // Ozone (smog). WHO says to keep it under about 100 µg/m³.
+        let ozoneReading: ExposomeReading? = {
+            let raw = current["ozone"]
+            guard let value = (raw as? Double) ?? (raw as? Int).map(Double.init),
+                  !(raw is NSNull) else { return nil }
+            return ExposomeReading(
+                factor: .ozone,
+                numericValue: value,
+                displayValue: String(format: "%.0f µg/m³", value),
+                timestamp: timestamp
+            )
+        }()
+
+        return (pm25Reading, aqiReading, ozoneReading)
     }
 
     private func aqiCategory(_ aqi: Int) -> String {
