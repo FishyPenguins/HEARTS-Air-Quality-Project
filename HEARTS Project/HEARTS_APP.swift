@@ -10,7 +10,7 @@ import SwiftUI
 struct HEARTSApp: App {
     var body: some Scene {
         WindowGroup {
-            ExposomeDashboardView()
+            RootView()
         }
     }
 }
