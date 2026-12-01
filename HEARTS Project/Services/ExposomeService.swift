@@ -12,9 +12,6 @@ final class ExposomeService {
     private let noaa: NOAAWeatherSource
     private let airNow    = AirNowSource()
     private let heatIndex: HeatIndexSource
-    private let noise     = AmbientNoiseSource()
-    private let light     = LightPollutionSource()
-    private let green     = GreenSpaceSource()
     private let pollen    = PollenSource()
     private let alerts    = WeatherAlertsSource()
 
@@ -32,9 +29,6 @@ final class ExposomeService {
             (.pm25,           airNow),
             (.aqi,            airNow),
             (.heatIndex,      heatIndex),
-            (.ambientNoise,   noise),
-            (.lightPollution, light),
-            (.greenSpace,     green),
             (.pollen,         pollen),
             (.ozone,          airNow),
             (.weatherAlerts,  alerts)
@@ -89,9 +83,6 @@ final class ExposomeService {
             (.heatIndex,   "heatIndexF"),
             (.pollen,      "pollen"),
             (.ozone,       "ozone"),
-            (.ambientNoise, "noiseDb"),
-            (.greenSpace,  "greenSpacePercent"),
-            (.lightPollution, "lightBortle"),
             (.weatherAlerts, "activeWeatherAlerts")
         ]
         var env: [String: Double] = [:]
