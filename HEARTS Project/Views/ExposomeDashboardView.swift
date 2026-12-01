@@ -7,6 +7,9 @@ struct ExposomeDashboardView: View {
     @State private var exposomeService = ExposomeService()
     @State private var showStats = false
     @State private var showAgent = false
+    @State private var showTwin = false
+    @AppStorage("twinPatientId") private var patientId = "demo-a"
+    private let twinClient = TwinClient()
     @State private var mapPosition: MapCameraPosition = .userLocation(
         followsHeading: false,
         fallback: .automatic
@@ -25,8 +28,11 @@ struct ExposomeDashboardView: View {
                     .padding(.top, 60)
                     .padding(.horizontal, 16)
                 Spacer()
-                askButton
-                    .padding(.bottom, 12)
+                HStack(spacing: 12) {
+                    askButton
+                    twinButton
+                }
+                .padding(.bottom, 12)
                 statsButton
                     .padding(.bottom, 48)
             }
@@ -36,7 +42,10 @@ struct ExposomeDashboardView: View {
         }
         .onChange(of: locationManager.location) { _, newLocation in
             guard let loc = newLocation else { return }
-            Task { await exposomeService.refresh(location: loc) }
+            Task {
+                await exposomeService.refresh(location: loc)
+                await saveToTwin()
+            }
         }
         .sheet(isPresented: $showStats) {
             StatsSheetView(
@@ -48,6 +57,35 @@ struct ExposomeDashboardView: View {
         .sheet(isPresented: $showAgent) {
             AgentChatView(environment: exposomeService.agentEnvironment)
         }
+        .sheet(isPresented: $showTwin) {
+            TwinView()
+        }
+    }
+
+    private var twinButton: some View {
+        Button {
+            showTwin = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "person.crop.circle.badge.clock")
+                    .font(.body.weight(.bold))
+                Text("My Twin")
+                    .font(.headline.weight(.bold))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(.thickMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+        }
+    }
+
+    // Sends today's readings to the patient's digital twin so it remembers this day.
+    // If it fails (no internet, etc.) we just skip it. The dashboard still works.
+    private func saveToTwin() async {
+        let environment = exposomeService.agentEnvironment
+        guard !environment.isEmpty else { return }
+        _ = try? await twinClient.saveReading(for: patientId, environment: environment)
     }
 
     private var askButton: some View {
@@ -166,6 +204,7 @@ struct ExposomeDashboardView: View {
             return
         }
         await exposomeService.forceRefresh(location: loc)
+        await saveToTwin()
     }
 }
 
