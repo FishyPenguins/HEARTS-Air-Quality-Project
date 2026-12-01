@@ -15,6 +15,8 @@ struct PatientHomeView: View {
 
     @AppStorage("twinPatientId") private var patientId = "demo-a"
     @AppStorage("biggerText") private var biggerText = false
+    @AppStorage("askedForNotifications") private var askedForNotifications = false
+    @AppStorage("notificationsOn") private var notificationsOn = false
     @State private var store = PatientStore()
     @State private var tab: PatientTab = .today
     @State private var showChat = false
@@ -65,6 +67,16 @@ struct PatientHomeView: View {
             SettingsView()
         }
         .onAppear { store.start() }
+        .task {
+            // Notifications matter for heart patients, so ask the first time the app opens
+            if !askedForNotifications {
+                askedForNotifications = true
+                if await NotificationManager.shared.askPermission() {
+                    notificationsOn = true
+                    await store.refresh(force: false)
+                }
+            }
+        }
         .onChange(of: store.locationManager.location) { _, _ in
             Task { await store.refresh(force: false) }
         }
@@ -226,58 +238,60 @@ struct TodayView: View {
         }
     }
 
-    // MARK: Heart check (the "activity rings" card)
-
-    private var ringValues: (risk: Double, air: Double, heat: Double) {
-        let points = Double(store.twin?.risk.points ?? 0)
-        let aqi = store.todayAQI ?? 0
-        let feels = store.todayFeelsLike ?? 70
-        // Heat ring fills up for hot AND cold days (both are hard on the heart)
-        let heat = feels >= 70 ? (feels - 70) / 35 : (70 - feels) / 50
-        return (min(points / 8, 1), min(aqi / 200, 1), min(max(heat, 0), 1))
-    }
+    // MARK: Heart check (the filling heart)
 
     private var heartCheckCard: some View {
         let level = store.twin?.risk.level ?? "low"
+        let points = store.twin?.risk.points ?? 0
+        let color = heartColor(points: points)
         let message = PlainMessage(level: level)
 
         return DarkCard(title: "Heart Check") {
             HStack(spacing: 24) {
-                ZStack {
-                    RingView(progress: ringValues.risk, color: .pink, size: 190, width: 24)
-                    RingView(progress: ringValues.air, color: Color(red: 0.6, green: 1, blue: 0.2), size: 138, width: 24)
-                    RingView(progress: ringValues.heat, color: .cyan, size: 86, width: 24)
-                }
-                .frame(width: 200, height: 200)
+                FillingHeart(fill: heartFill(points: points), color: color,
+                             beatsPerMinute: level == "high" ? 100 : level == "medium" ? 80 : 60,
+                             size: sizeClass == .regular ? 230 : 170)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    ringLabel("Risk", value: (store.twin?.risk.level ?? "—").capitalized, color: .pink)
-                    ringLabel("Air", value: store.todayAQI.map { "\(Int($0)) AQI" } ?? "—", color: Color(red: 0.6, green: 1, blue: 0.2))
-                    ringLabel("Heat", value: store.todayFeelsLike.map { "\(Int($0.rounded()))°F" } ?? "—", color: .cyan)
+                    Text(message.title)
+                        .font(.title.weight(.heavy))
+                        .fontDesign(.rounded)
+                        .foregroundStyle(color)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let aqi = store.todayAQI {
+                        readingRow("aqi.medium", "Air", "\(Int(aqi)) · " + airWords(aqi), aqiColor(aqi))
+                    }
+                    if let feels = store.todayFeelsLike {
+                        readingRow("thermometer.medium", "Feels like", "\(Int(feels.rounded()))°F",
+                                   feels >= 90 ? .orange : feels <= 32 ? .cyan : .green)
+                    }
                 }
                 Spacer(minLength: 0)
             }
 
-            Text(message.title)
-                .font(.title.weight(.heavy))
-                .fontDesign(.rounded)
-                .foregroundStyle(riskColor(level))
-                .padding(.top, 4)
-            Text("The fuller a ring, the more strain on your heart today.")
-                .font(.body)
+            HeartScale(fill: heartFill(points: points))
+                .padding(.top, 6)
+
+            Text(message.advice)
+                .font(.title3)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func ringLabel(_ name: String, value: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(name)
-                .font(.title3)
-                .foregroundStyle(.white)
-            Text(value)
-                .font(.title2.weight(.bold))
-                .fontDesign(.rounded)
-                .foregroundStyle(color)
+    private func readingRow(_ icon: String, _ name: String, _ value: String, _ color: Color) -> some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(color)
+                .frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name)
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.title3.weight(.bold))
+                    .fontDesign(.rounded)
+            }
         }
     }
 
@@ -489,34 +503,140 @@ struct TodayView: View {
     }
 
     private var todayString: String {
-        Date().formatted(.iso8601.year().month().day())
+        MorningBriefing.localDayString(Date())
     }
 }
 
-// One ring like the Apple Fitness activity rings
-struct RingView: View {
-    let progress: Double
-    let color: Color
-    var size: CGFloat = 120
-    var width: CGFloat = 20
+// How full the heart is: the twin's risk points out of 8 (always show a little)
+func heartFill(points: Int) -> Double {
+    min(max(Double(points) / 8, 0.12), 1)
+}
 
-    @State private var shown = 0.0
+// Color for the heart: green (low) -> yellow -> orange -> red (high)
+func heartColor(points: Int) -> Color {
+    switch points {
+    case ..<2: return .green
+    case 2: return Color(red: 0.65, green: 0.85, blue: 0.2)
+    case 3...4: return .yellow
+    case 5: return .orange
+    default: return .red
+    }
+}
+
+// The big heart on the Today screen. It fills up like liquid and changes color
+// as the risk goes up, and it beats faster on riskier days.
+struct FillingHeart: View {
+    let fill: Double            // 0 to 1
+    let color: Color
+    var beatsPerMinute: Double = 60
+    var size: CGFloat = 180
+
+    @State private var shownFill = 0.0
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(color.opacity(0.2), lineWidth: width)
-            Circle()
-                .trim(from: 0, to: shown)
-                .stroke(color.gradient, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+        TimelineView(.animation) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                // Empty heart
+                Image(systemName: "heart.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(color.opacity(0.15))
+
+                // The "liquid", cut into a heart shape
+                LiquidShape(level: shownFill, phase: time * 2.2)
+                    .fill(LinearGradient(colors: [color, color.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                    .mask {
+                        Image(systemName: "heart.fill")
+                            .resizable()
+                            .scaledToFit()
+                    }
+
+                // Outline
+                Image(systemName: "heart")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(color)
+            }
+            .frame(width: size, height: size)
+            .scaleEffect(heartbeat(time))
+            .shadow(color: color.opacity(0.45), radius: 22)
         }
-        .frame(width: size, height: size)
         .onAppear {
-            withAnimation(.spring(duration: 1.4)) { shown = max(progress, 0.02) }
+            withAnimation(.easeOut(duration: 1.6)) { shownFill = fill }
         }
-        .onChange(of: progress) { _, newValue in
-            withAnimation(.spring(duration: 1)) { shown = max(newValue, 0.02) }
+        .onChange(of: fill) { _, newValue in
+            withAnimation(.easeInOut(duration: 1.2)) { shownFill = newValue }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Heart risk \(Int(fill * 100)) percent full")
+    }
+
+    // "lub-dub": two quick bumps each beat
+    private func heartbeat(_ time: Double) -> CGFloat {
+        let period = 60 / beatsPerMinute
+        let phase = time.truncatingRemainder(dividingBy: period) / period
+        let lub = 0.05 * exp(-pow((phase - 0.08) / 0.045, 2))
+        let dub = 0.03 * exp(-pow((phase - 0.26) / 0.045, 2))
+        return 1 + lub + dub
+    }
+}
+
+// A wavy "water line" filled to the bottom
+struct LiquidShape: Shape {
+    var level: Double   // 0 = empty, 1 = full
+    var phase: Double
+
+    var animatableData: Double {
+        get { level }
+        set { level = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let waterY = rect.height * (1 - level)
+        let waveHeight = level > 0.97 ? 0 : rect.height * 0.035
+        path.move(to: CGPoint(x: 0, y: rect.height))
+        for x in stride(from: 0, through: rect.width, by: 2) {
+            let y = waterY + sin(x / rect.width * .pi * 3 + phase) * waveHeight
+            path.addLine(to: CGPoint(x: x, y: y))
+        }
+        path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// Color scale under the heart: green to red with a little heart showing where today is
+struct HeartScale: View {
+    let fill: Double
+
+    var body: some View {
+        VStack(spacing: 6) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(LinearGradient(colors: [.green, Color(red: 0.65, green: 0.85, blue: 0.2), .yellow, .orange, .red],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 12)
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 3)
+                        .offset(x: max(0, min(geo.size.width - 26, geo.size.width * fill - 13)))
+                }
+                .frame(height: 30)
+            }
+            .frame(height: 30)
+            HStack {
+                Text("Low")
+                Spacer()
+                Text("Medium")
+                Spacer()
+                Text("High")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
         }
     }
 }

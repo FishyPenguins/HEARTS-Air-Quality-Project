@@ -9,7 +9,7 @@ struct SettingsView: View {
     @AppStorage("notifyAir") private var notifyAir = true
     @AppStorage("notifyHeat") private var notifyHeat = true
     @AppStorage("notifyRisk") private var notifyRisk = true
-    @AppStorage("morningReminder") private var morningReminder = false
+    @AppStorage("morningReminder") private var morningReminder = true
     @AppStorage("reminderHour") private var reminderHour = 8
     @AppStorage("reminderMinute") private var reminderMinute = 0
 
@@ -90,14 +90,14 @@ struct SettingsView: View {
                 }
 
             if notificationsOn {
+                Toggle("Morning risk check", isOn: $morningReminder)
+                    .onChange(of: morningReminder) { _, _ in NotificationManager.shared.updateMorningReminder() }
+                if morningReminder {
+                    DatePicker("Every day at", selection: reminderTime, displayedComponents: .hourAndMinute)
+                }
                 Toggle("Bad air days", isOn: $notifyAir)
                 Toggle("Heat, cold, and weather alerts", isOn: $notifyHeat)
                 Toggle("High risk days", isOn: $notifyRisk)
-                Toggle("Morning reminder", isOn: $morningReminder)
-                    .onChange(of: morningReminder) { _, _ in NotificationManager.shared.updateMorningReminder() }
-                if morningReminder {
-                    DatePicker("Time", selection: reminderTime, displayedComponents: .hourAndMinute)
-                }
                 Button("Send a test notification") {
                     NotificationManager.shared.sendTest()
                 }
@@ -105,7 +105,7 @@ struct SettingsView: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("HEARTS checks your air and weather whenever the app updates and sends at most one of each warning a day.")
+            Text("Every morning HEARTS tells you today's risk, why, and one thing to do, using the forecast for where you are. Warnings come when the air, heat, or weather turns bad (at most one of each a day).")
         }
     }
 
@@ -127,7 +127,7 @@ struct SettingsView: View {
             Toggle("Voice mode", isOn: $voiceMode)
             if voiceMode {
                 Picker("Voice", selection: $voiceId) {
-                    Text("Best calm voice").tag("")
+                    Text("HEARTS voice (Google Gemini)").tag("")
                     ForEach(voice.womenVoices, id: \.identifier) { option in
                         Text(voiceName(option)).tag(option.identifier)
                     }
@@ -149,13 +149,14 @@ struct SettingsView: View {
                         voice.speak("Hi, I'm HEARTS. The air looks good today. Take your time, enjoy a short walk, and remember to drink some water.")
                     }
                 } label: {
-                    Label(voice.isSpeaking ? "Stop" : "Hear a sample", systemImage: voice.isSpeaking ? "stop.circle.fill" : "play.circle.fill")
+                    Label(voice.isLoading ? "Getting voice..." : voice.isSpeaking ? "Stop" : "Hear a sample",
+                          systemImage: voice.isSpeaking ? "stop.circle.fill" : "play.circle.fill")
                 }
             }
         } header: {
             Text("Voice")
         } footer: {
-            Text("HEARTS reads its answers out loud. For the most natural voice, download an \"Enhanced\" or \"Premium\" voice (like Martha or Susan) in the iPad's Settings > Accessibility > Read & Speak > Voices > English.")
+            Text("HEARTS reads its answers out loud in a calm, natural voice made by Google Gemini (needs internet). If there's no internet it uses the iPad's built-in voice instead. The other voices in the list are the iPad's built-in voices.")
         }
     }
 
