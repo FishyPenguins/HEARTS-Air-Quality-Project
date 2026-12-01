@@ -8,7 +8,7 @@
 //
 // It also keeps a "digital twin" of each patient (see the DIGITAL TWIN section),
 // so the answer knows about the patient's whole week, not just today.
-// The care team can watch patients' questions live at /care (see the CARE TEAM section).
+// Clinicians can review patients and their questions live at /clinician (see the CLINICIAN VIEW section).
 //
 // Request:  POST /ask  { "question": "...", "patientId": "demo-a", "environment": {...} }
 // Response: { "answer": "...", "model": "...", "sources": [...], "twin": {...} }
@@ -438,11 +438,23 @@ async function setUpDatabase(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS questions (
       id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id TEXT, asked_at TEXT, question TEXT,
       answer TEXT, risk_level TEXT, aqi REAL, sources TEXT)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS weights (
+      patient_id TEXT, day TEXT, pounds REAL, PRIMARY KEY (patient_id, day))`),
   ]);
+
+  // Newer columns for profiles made in the app (EF, weight, medicines, town).
+  // ALTER TABLE fails if the column is already there, so we just ignore that error.
+  for (const column of ["ef INTEGER", "weight REAL", "meds TEXT", "town TEXT"]) {
+    try {
+      await env.DB.prepare("ALTER TABLE patients ADD COLUMN " + column).run();
+    } catch (error) {
+      // already added
+    }
+  }
 
   // Add the demo patients (updates them if they are already there)
   for (const p of DEMO_PATIENTS) {
-    await env.DB.prepare("INSERT OR REPLACE INTO patients VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    await env.DB.prepare("INSERT OR REPLACE INTO patients (id, name, age, nyha_class, zip, takes_water_pills, recent_hospital_stay, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(p.id, p.name, p.age, p.nyhaClass, p.zip, p.takesWaterPills ? 1 : 0, p.recentHospitalStay ? 1 : 0, p.notes)
       .run();
   }
@@ -487,7 +499,46 @@ async function getPatient(env, patientId) {
     takesWaterPills: row.takes_water_pills == 1,
     recentHospitalStay: row.recent_hospital_stay == 1,
     notes: row.notes,
+    ef: row.ef,
+    weight: row.weight,
+    meds: row.meds,
+    town: row.town,
+    madeInApp: row.id.startsWith("me-"),
   };
+}
+
+// Makes or updates a profile that a patient typed in on the iPad
+async function saveProfile(env, data) {
+  let id = data.id;
+  if (!id || !id.startsWith("me-")) {
+    id = "me-" + Math.random().toString(36).slice(2, 8);
+  }
+  const nyha = Math.max(1, Math.min(4, parseInt(data.nyhaClass) || 2));
+  await env.DB.prepare(`INSERT OR REPLACE INTO patients
+      (id, name, age, nyha_class, zip, takes_water_pills, recent_hospital_stay, notes, ef, weight, meds, town)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, (data.name || "New patient").slice(0, 60), parseInt(data.age) || 65, nyha, data.zip || "",
+          data.takesWaterPills ? 1 : 0, data.recentHospitalStay ? 1 : 0, (data.notes || "").slice(0, 300),
+          data.ef ? parseInt(data.ef) : null, data.weight ? parseFloat(data.weight) : null,
+          (data.meds || "").slice(0, 300), (data.town || "").slice(0, 60))
+    .run();
+  if (data.weight) await saveWeight(env, id, data.weight);
+  return id;
+}
+
+// Saves today's weight (one per day, the newest one wins)
+async function saveWeight(env, patientId, pounds) {
+  const value = parseFloat(pounds);
+  if (!(value > 50 && value < 700)) return;
+  await env.DB.prepare("INSERT OR REPLACE INTO weights VALUES (?, ?, ?)").bind(patientId, dayString(0), value).run();
+  await env.DB.prepare("UPDATE patients SET weight = ? WHERE id = ?").bind(value, patientId).run();
+}
+
+// Weights from the last week, oldest first
+async function getWeights(env, patientId) {
+  const result = await env.DB.prepare("SELECT day, pounds FROM weights WHERE patient_id = ? AND day >= ? ORDER BY day ASC")
+    .bind(patientId, dayString(HISTORY_DAYS)).all();
+  return result.results;
 }
 
 // The past week + today (up to 8 days), oldest first
@@ -554,7 +605,7 @@ function aqiCategory(aqi) {
 
 // THE TWIN'S BRAIN: adds up risk points from the patient and their last week.
 // "days" is oldest -> newest. "todayDate" tells us which day counts as today.
-function figureOutRisk(patient, days, todayDate) {
+function figureOutRisk(patient, days, todayDate, weights) {
   let points = 0;
   const reasons = [];
 
@@ -578,6 +629,22 @@ function figureOutRisk(patient, days, todayDate) {
   if (patient.recentHospitalStay) {
     points += 1;
     reasons.push({ text: "A recent hospital stay means extra care is needed for about 90 days.", points: 1 });
+  }
+
+  if (patient.ef != null && patient.ef < 40) {
+    points += 1;
+    reasons.push({ text: "Your heart pumps weaker than normal (EF " + patient.ef + "%), so air and heat hit harder.", points: 1 });
+  }
+
+  // --- Weight gain (MedlinePlus: call if up 2-3 pounds in a day or 5 pounds in a week) ---
+  if (weights && weights.length >= 2) {
+    const newest = weights[weights.length - 1].pounds;
+    const dayBefore = weights[weights.length - 2].pounds;
+    const weekGain = newest - Math.min(...weights.map((w) => w.pounds));
+    if (newest - dayBefore >= 3 || weekGain >= 5) {
+      points += 2;
+      reasons.push({ text: "Your weight went up " + Math.round(Math.max(newest - dayBefore, weekGain)) + " pounds. Fast weight gain can mean fluid buildup - call your care team.", points: 2 });
+    }
   }
 
   // --- Today's air ---
@@ -645,7 +712,8 @@ async function buildTwin(env, patientId) {
   const patient = await getPatient(env, patientId);
   if (patient == null) return null;
   const days = await getHistory(env, patientId);
-  return { patient: patient, days: days, risk: figureOutRisk(patient, days, dayString(0)) };
+  const weights = await getWeights(env, patientId);
+  return { patient: patient, days: days, weights: weights, risk: figureOutRisk(patient, days, dayString(0), weights) };
 }
 
 // "What if tomorrow looks like this?" -> uses the last 6 days + a pretend tomorrow
@@ -751,11 +819,11 @@ async function writeAnswer(env, question, patient, environment, matches, twin) {
 }
 
 
-// ===================== CARE TEAM =====================
-// The care team (caretakers, nurses, the Yale doctors) can open /care in a browser.
+// ===================== CLINICIAN VIEW =====================
+// Clinicians (nurses, the Yale doctors) can open /clinician in a browser to review patients.
 // It shows each demo patient's twin and, live, every question they ask the agent.
 
-// Saves one question + answer so the care team can see it
+// Saves one question + answer so clinicians can review it
 async function saveQuestion(env, patientId, question, answer, twin, environment, matches) {
   await env.DB.prepare("INSERT INTO questions (patient_id, asked_at, question, answer, risk_level, aqi, sources) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(patientId, new Date().toISOString(), question, answer, twin.risk.level,
@@ -787,13 +855,13 @@ async function careFeed(env, after) {
   return result.results;
 }
 
-// The care team website. It checks for new questions every 4 seconds.
+// The clinician website. It checks for new questions every 4 seconds.
 const CARE_PAGE = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HEARTS Care Team</title>
+<title>HEARTS Clinician View</title>
 <style>
   body { margin: 0; font-family: -apple-system, system-ui, sans-serif; background: #f3f4f6; color: #111827; font-size: 17px; }
   header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
@@ -827,7 +895,7 @@ const CARE_PAGE = `<!DOCTYPE html>
 <body>
 <header>
   <span style="font-size:26px; color:#dc2626">&#9829;</span>
-  <h1>HEARTS Care Team</h1>
+  <h1>HEARTS Clinician View</h1>
   <div class="live"><span class="dot"></span><span id="status">Connecting...</span></div>
 </header>
 <main>
@@ -886,7 +954,11 @@ async function loadPatients() {
       '<div class="row"><div><div class="name">' + esc(p.patient.name) + '</div>' +
       '<div class="muted">Age ' + p.patient.age + ' &middot; NYHA class ' + p.patient.nyhaClass +
       (p.patient.takesWaterPills ? ' &middot; water pills' : '') +
-      (p.patient.recentHospitalStay ? ' &middot; recent hospital stay' : '') + '</div></div>' +
+      (p.patient.recentHospitalStay ? ' &middot; recent hospital stay' : '') +
+      (p.patient.ef ? ' &middot; EF ' + p.patient.ef + '%' : '') +
+      (p.patient.weight ? ' &middot; ' + Math.round(p.patient.weight) + ' lb' : '') +
+      (p.patient.madeInApp ? ' &middot; <b>made in app</b>' : '') + '</div>' +
+      (p.patient.meds ? '<div class="muted">Medicines: ' + esc(p.patient.meds) + '</div>' : '') + '</div>' +
       '<span class="badge ' + p.risk.level + '">' + p.risk.level + '</span></div>' +
       (reasons ? '<ul>' + reasons + '</ul>' : '<p class="muted">Nothing is raising risk right now.</p>') +
       '<div class="week">' + week + '</div>' +
@@ -973,7 +1045,9 @@ setInterval(loadPatients, 30000);
 //   POST /twin/reading      -> save today's air/weather for a patient
 //   POST /twin/whatif       -> risk if tomorrow had certain air/weather
 //   POST /twin/reset        -> put the demo patients' pretend weeks back
-//   GET  /care              -> care team website (live questions + patient risk)
+//   POST /twin/profile      -> make or update a profile typed in the app
+//   POST /twin/weight       -> save today's weight
+//   GET  /clinician         -> clinician website (live questions + patient risk). /care still works too.
 //   GET  /care/overview     -> every patient's twin + last question (used by /care)
 //   GET  /care/feed?after=  -> newest questions (used by /care)
 
@@ -1028,6 +1102,17 @@ export default {
           return risk ? reply({ risk: risk }) : reply({ error: "No patient with that ID" }, 404);
         }
 
+        if (request.method == "POST" && path == "/twin/profile") {
+          const id = await saveProfile(env, data);
+          return reply(await buildTwin(env, id));
+        }
+
+        if (request.method == "POST" && path == "/twin/weight") {
+          if ((await getPatient(env, data.patientId)) == null) return reply({ error: "No patient with that ID" }, 404);
+          await saveWeight(env, data.patientId, data.pounds);
+          return reply(await buildTwin(env, data.patientId));
+        }
+
         if (request.method == "POST" && path == "/twin/reset") {
           await fillDemoWeeks(env, true);
           return reply({ ok: true });
@@ -1039,8 +1124,8 @@ export default {
       }
     }
 
-    // ---------- Care team website ----------
-    if (path == "/care") {
+    // ---------- Clinician website ----------
+    if (path == "/clinician" || path == "/care") {
       return new Response(CARE_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
     if (path.startsWith("/care/")) {
@@ -1090,7 +1175,7 @@ export default {
       const matches = await findGuidelines(env, question, environment, twin);
       const result = await writeAnswer(env, question, patient, environment, matches, twin);
 
-      // Save the question so the care team sees it on the /care page
+      // Save the question so clinicians see it on the /clinician page
       if (twin != null) {
         try {
           await saveQuestion(env, data.patientId, question, result.answer, twin, environment, matches);
