@@ -177,7 +177,7 @@ const HEADERS = {
 // ===================== HELPERS =====================
 
 // Sends a request to Gemini. Tries twice in case Google is busy.
-async function callGemini(env, model, action, body) {
+async function callGemini(env, model, action, body, timeoutMs = TIMEOUT_MS) {
   let lastError = "";
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -186,7 +186,7 @@ async function callGemini(env, model, action, body) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.ok) {
         return await response.json();
@@ -819,6 +819,65 @@ async function writeAnswer(env, question, patient, environment, matches, twin) {
 }
 
 
+// ===================== VOICE =====================
+// Voice mode in the app: Gemini reads the answer out loud in a calm, older woman's voice.
+// Gemini sends back raw audio (24 kHz, 16-bit, mono), so we add a WAV header the iPad can play.
+
+const VOICE_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+const VOICE_NAME = "Sulafat"; // one of Gemini's warm voices
+
+async function speak(env, text) {
+  const body = {
+    contents: [{ parts: [{ text:
+      "Read this out loud in a calm, warm, gentle voice, like a kind older woman talking slowly to a friend she cares about:\n\n" + text }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE_NAME } } },
+    },
+  };
+
+  let lastError = "";
+  for (const model of VOICE_MODELS) {
+    try {
+      const result = await callGemini(env, model, "generateContent", body, 30000); // audio takes longer
+      const base64 = result.candidates[0].content.parts[0].inlineData.data;
+      const pcm = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      return new Response(makeWav(pcm, 24000), {
+        headers: { "Content-Type": "audio/wav", "Access-Control-Allow-Origin": "*" },
+      });
+    } catch (error) {
+      lastError = model + ": " + error.message;
+    }
+  }
+  throw new Error("Voice failed (" + lastError + ")");
+}
+
+// Puts a 44-byte WAV header in front of raw 16-bit mono audio
+function makeWav(pcm, sampleRate) {
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const writeText = (offset, text) => { for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i)); };
+  writeText(0, "RIFF");
+  view.setUint32(4, 36 + pcm.length, true);
+  writeText(8, "WAVE");
+  writeText(12, "fmt ");
+  view.setUint32(16, 16, true);         // size of this part
+  view.setUint16(20, 1, true);          // PCM
+  view.setUint16(22, 1, true);          // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); // bytes per second
+  view.setUint16(32, 2, true);          // bytes per sample
+  view.setUint16(34, 16, true);         // bits per sample
+  writeText(36, "data");
+  view.setUint32(40, pcm.length, true);
+
+  const wav = new Uint8Array(44 + pcm.length);
+  wav.set(new Uint8Array(header), 0);
+  wav.set(pcm, 44);
+  return wav;
+}
+
+
 // ===================== CLINICIAN VIEW =====================
 // Clinicians (nurses, the Yale doctors) can open /clinician in a browser to review patients.
 // It shows each demo patient's twin and, live, every question they ask the agent.
@@ -1047,6 +1106,7 @@ setInterval(loadPatients, 30000);
 //   POST /twin/reset        -> put the demo patients' pretend weeks back
 //   POST /twin/profile      -> make or update a profile typed in the app
 //   POST /twin/weight       -> save today's weight
+//   POST /speak             -> { text } -> WAV audio of a calm voice reading it (Gemini TTS)
 //   GET  /clinician         -> clinician website (live questions + patient risk). /care still works too.
 //   GET  /care/overview     -> every patient's twin + last question (used by /care)
 //   GET  /care/feed?after=  -> newest questions (used by /care)
@@ -1143,6 +1203,18 @@ export default {
         return reply({ error: "Unknown care route" }, 404);
       } catch (error) {
         return reply({ error: "Care problem: " + error.message }, 500);
+      }
+    }
+
+    // ---------- Voice (Gemini text-to-speech) ----------
+    if (request.method == "POST" && path == "/speak") {
+      const data = await request.json().catch(() => ({}));
+      const text = (data.text || "").trim().slice(0, 1500);
+      if (text == "") return reply({ error: "Missing text" }, 400);
+      try {
+        return await speak(env, text);
+      } catch (error) {
+        return reply({ error: error.message }, 502);
       }
     }
 
