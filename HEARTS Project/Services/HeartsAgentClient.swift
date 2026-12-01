@@ -16,11 +16,18 @@ struct AgentSource: Codable, Identifiable, Hashable {
     let score: Double?
 }
 
+// Short version of the patient's twin that comes back with each answer
+struct AgentTwinSummary: Codable {
+    let level: String
+    let reasons: [String]
+}
+
 // What the agent sends back
 struct AgentReply: Codable {
     let answer: String
     let model: String?
     let sources: [AgentSource]
+    let twin: AgentTwinSummary?
 }
 
 // What we send to the agent
@@ -28,6 +35,7 @@ struct AgentRequest: Codable {
     let question: String
     let patient: PatientProfile
     let environment: [String: Double]
+    let patientId: String?   // which digital twin to use (nil = no twin)
 }
 
 // If the agent has a problem it sends back { "error": "..." }
@@ -44,7 +52,8 @@ struct HeartsAgentClient {
 
     func ask(question: String,
              patient: PatientProfile,
-             environment: [String: Double]) async throws -> AgentReply {
+             environment: [String: Double],
+             patientId: String? = nil) async throws -> AgentReply {
 
         // Build the POST request
         var request = URLRequest(url: heartsAgentURL)
@@ -52,7 +61,7 @@ struct HeartsAgentClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 45 // Gemini can be slow sometimes
 
-        let body = AgentRequest(question: question, patient: patient, environment: environment)
+        let body = AgentRequest(question: question, patient: patient, environment: environment, patientId: patientId)
         request.httpBody = try JSONEncoder().encode(body)
 
         // Send it and wait for the answer
