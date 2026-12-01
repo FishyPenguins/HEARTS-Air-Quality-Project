@@ -344,7 +344,7 @@ struct WeatherAlertsSource: ExposomeSource {
             numericValue: Double(events.count),
             displayValue: events.first ?? "None right now",
             timestamp: Date(),
-            detail: events.isEmpty ? "No weather or air quality warnings for your area." : (headline ?? events.joined(separator: ", "))
+            detail: events.isEmpty ? "No weather or air quality warnings for your area." : events.joined(separator: ", ") + ". " + (headline ?? "")
         )
     }
 }
