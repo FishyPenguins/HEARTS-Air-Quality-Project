@@ -33,6 +33,28 @@ and gets back:
 
 The `GUIDELINES` list at the top of `worker.js` is the knowledge base. They come from our "HEARTS Guidelines" spreadsheet (EPA, CDC, NIH MedlinePlus, and the State of Maine). Each guideline has the link to the page it came from, and the app shows that link under each answer.
 
+## Digital twin
+
+The agent also keeps a **digital twin** of each patient: who they are plus their last week of air and weather. It's saved in a Cloudflare D1 database connected to the worker as `DB`. The worker makes its own tables the first time (`patients` and `daily_readings`) and loads 3 demo patients with a pretend week.
+
+From that week the twin adds up risk points (heart failure class, age, recent hospital stay, today's AQI, bad-air days this week, heat in the last 3 days, cold 3 to 5 days ago) and gives a level: low (0-2), medium (3-5), or high (6+), with the reasons. It's an estimate built from published research, not a medical prediction.
+
+| Route | What it's for |
+| --- | --- |
+| `GET /twin/patients` | List of demo patients |
+| `GET /twin?patientId=demo-a` | One patient's twin: profile, past week, risk |
+| `POST /twin/reading` | Save today's air/weather: `{ "patientId": "demo-a", "environment": {...} }` |
+| `POST /twin/whatif` | Risk if tomorrow had certain conditions: `{ "patientId": "demo-a", "tomorrow": { "aqi": 180, "temperatureF": 95, "heatIndexF": 105, "lowF": 70 } }` |
+| `POST /twin/reset` | Put the demo patients' pretend weeks back |
+
+`POST /ask` also takes `patientId`. When it's there, the agent adds the twin to the prompt and sends back `"twin": { "level", "reasons" }`. If the database is missing or down, chat still works without the twin.
+
+### Setting up the database (one time)
+
+1. Cloudflare dashboard > Storage & databases > D1 > Create database, name it `hearts-twin`.
+2. Workers & Pages > `hearts-rag-agent` > Settings > Bindings > Add > D1 database. Variable name: `DB`, database: `hearts-twin`.
+3. Deploy. Open `/` and check it says `"twinDatabase": true`.
+
 ## Deploying
 
 Cloudflare dashboard > Workers & Pages > `hearts-rag-agent` > Edit code > paste `worker.js` > Deploy.
