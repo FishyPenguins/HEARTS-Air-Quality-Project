@@ -100,6 +100,15 @@ final class ExposomeService {
                 env[key] = reading.numericValue
             }
         }
+
+        // National Weather Service alerts, as yes(1)/no(0) so the agent can use the right guideline.
+        // The Yale doctor asked us to use NWS heat alerts instead of only our own heat numbers.
+        if case .available(let alerts) = statuses[.weatherAlerts] {
+            let names = (alerts.displayValue + " " + (alerts.detail ?? "")).lowercased()
+            env["heatAlert"] = names.contains("heat") ? 1 : 0
+            env["coldAlert"] = (names.contains("cold") || names.contains("wind chill") || names.contains("winter") || names.contains("freeze")) ? 1 : 0
+            env["airAlert"] = names.contains("air quality") ? 1 : 0
+        }
         return env
     }
 
