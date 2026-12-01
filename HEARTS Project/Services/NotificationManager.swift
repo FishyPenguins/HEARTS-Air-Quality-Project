@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import UserNotifications
 
@@ -24,22 +25,14 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         return (try? await notificationCenter.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    // MARK: - Morning reminder
+    // MARK: - Morning risk check
+    // (written in MorningBriefing.swift - it uses the forecast so the message is about that day)
+
+    var lastLocation: CLLocation?
+    var lastPatientId = "demo-a"
 
     func updateMorningReminder() {
-        center.removePendingNotificationRequests(withIdentifiers: ["morning"])
-        guard defaults.bool(forKey: "notificationsOn"), defaults.bool(forKey: "morningReminder") else { return }
-
-        let content = UNMutableNotificationContent()
-        content.title = "Good morning from HEARTS"
-        content.body = "Take a look at today's air and weather, and weigh yourself before breakfast."
-        content.sound = .default
-
-        var time = DateComponents()
-        time.hour = defaults.object(forKey: "reminderHour") as? Int ?? 8
-        time.minute = defaults.object(forKey: "reminderMinute") as? Int ?? 0
-        let trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)
-        center.add(UNNotificationRequest(identifier: "morning", content: content, trigger: trigger))
+        Task { await MorningBriefing.update(location: lastLocation, patientId: lastPatientId) }
     }
 
     // MARK: - Warnings about the exposome
@@ -85,7 +78,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     private func send(kind: String, title: String, body: String) {
         // Only one of each kind per day
-        let today = Date().formatted(.iso8601.year().month().day())
+        let today = MorningBriefing.localDayString(Date())
         if defaults.string(forKey: "notified-" + kind) == today { return }
         defaults.set(today, forKey: "notified-" + kind)
 

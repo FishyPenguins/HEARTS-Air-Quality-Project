@@ -71,6 +71,11 @@ final class PatientStore {
 
         // Send a notification if the air, heat, or weather is bad (switches are in Settings)
         NotificationManager.shared.checkConditions(environment: environment, riskLevel: twin?.risk.level)
+
+        // Write tomorrow morning's risk notification from the forecast
+        NotificationManager.shared.lastLocation = locationManager.location
+        NotificationManager.shared.lastPatientId = patientId
+        await MorningBriefing.update(location: locationManager.location, patientId: patientId)
     }
 
     // MARK: - Weight and profile
