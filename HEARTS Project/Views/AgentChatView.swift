@@ -1,73 +1,121 @@
 import SwiftUI
+import Pow
+import Shimmer
 
-// One message in the chat (from the patient, the agent, or an error)
+// One message in the chat (from the patient, the agent, an error, or a safety warning)
 struct ChatMessage: Identifiable {
-    enum Role { case user, agent, error }
+    enum Role { case user, agent, error, redFlag }
 
     let id = UUID()
     let role: Role
     let text: String
     var sources: [AgentSource] = []
+    var twinLevel: String? = nil   // the twin's risk level when this answer was written
 }
 
-// The "Ask HEARTS" chat screen.
-// Every question gets sent to our RAG agent along with the live AQI/weather
-// from the dashboard, so the answer is about today's conditions.
+// "Ask HEARTS" - the chatbot.
+// Every question goes to our RAG agent with the patient's exposome right now and their
+// digital twin, so answers are about THEIR day. Warning signs skip the AI (see RedFlag below).
 struct AgentChatView: View {
     let environment: [String: Double]
     var patient: PatientProfile = .demo
+    @Binding var pendingQuestion: String?   // set by the Today tab ("What should I do today?")
+    var showsClose = true
+
+    @AppStorage("twinPatientId") private var patientId = "demo-a"
 
     @Environment(\.dismiss) private var dismiss
     @State private var messages: [ChatMessage] = []
     @State private var draft = ""
     @State private var isSending = false
+    @State private var answers = 0
+    @FocusState private var typing: Bool
 
     private let client = HeartsAgentClient()
 
-    // Buttons shown before the patient types anything
+    init(environment: [String: Double], patient: PatientProfile = .demo,
+         pendingQuestion: Binding<String?> = .constant(nil), showsClose: Bool = true) {
+        self.environment = environment
+        self.patient = patient
+        self._pendingQuestion = pendingQuestion
+        self.showsClose = showsClose
+    }
+
+    // Big buttons shown before the patient asks anything
     private let suggestions = [
-        "Is it safe to go for a walk today?",
-        "What should I do about the air quality?",
-        "How do I handle the heat today?"
+        ("figure.walk", "Is it safe to go for a walk today?"),
+        ("aqi.medium", "What should I do about the air today?"),
+        ("thermometer.sun", "How do I handle the heat or cold?"),
+        ("heart.text.square", "What signs should I watch for?")
     ]
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                conditionsBar
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 12) {
-                            if messages.isEmpty { welcome }
-                            ForEach(messages) { message in
-                                MessageBubble(message: message).id(message.id)
-                            }
-                            if isSending {
-                                HStack(spacing: 8) {
-                                    ProgressView()
-                                    Text("HEARTS is checking the guidelines...")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .id("typing")
-                            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        if messages.isEmpty { welcome }
+                        ForEach(messages) { message in
+                            MessageBubble(message: message)
+                                .id(message.id)
+                                .transition(.movingParts.boing(edge: .bottom).combined(with: .opacity))
                         }
-                        .padding(16)
+                        if isSending { thinking.id("thinking") }
                     }
-                    .onChange(of: messages.count) { _, _ in
-                        if let lastID = messages.last?.id {
-                            withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
+                    .padding(16)
+                    .frame(maxWidth: 760)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: messages.count) { _, _ in
+                    if let lastID = messages.last?.id {
+                        withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
+                    }
+                }
+                .onChange(of: isSending) { _, sending in
+                    if sending { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { inputBar }
+            .background(RiskBackground(level: "low"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if showsClose {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Close") { dismiss() }
+                            .font(.title3)
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        HeartsAvatar(size: 30)
+                            .changeEffect(.spray(origin: .center) {
+                                Image(systemName: "heart.fill").foregroundStyle(.red)
+                            }, value: answers)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("HEARTS")
+                                .font(.headline.weight(.heavy))
+                                .fontDesign(.rounded)
+                            Text(conditionsLine)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
-                inputBar
+                if !messages.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            withAnimation { messages.removeAll() }
+                        } label: {
+                            Label("New chat", systemImage: "square.and.pencil")
+                        }
+                    }
+                }
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Ask HEARTS")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Close") { dismiss() }
+            .task(id: pendingQuestion) {
+                if let question = pendingQuestion {
+                    pendingQuestion = nil
+                    send(question)
                 }
             }
         }
@@ -75,73 +123,104 @@ struct AgentChatView: View {
 
     // MARK: - Pieces
 
-    // Bar at the top showing today's numbers
-    private var conditionsBar: some View {
-        HStack(spacing: 14) {
-            if let aqi = environment["aqi"] {
-                Label("AQI \(Int(aqi))", systemImage: "aqi.medium")
-            }
-            if let temp = environment["temperatureF"] {
-                Label("\(Int(temp))°F", systemImage: "thermometer.medium")
-            }
-            if let heat = environment["heatIndexF"] {
-                Label("Feels \(Int(heat))°F", systemImage: "sun.max.fill")
-            }
-            if environment.isEmpty {
-                Label("Live data not loaded yet", systemImage: "exclamationmark.triangle")
-            }
-            Spacer()
+    private var conditionsLine: String {
+        var parts: [String] = []
+        if let aqi = environment["aqi"] { parts.append("Air: " + airWords(aqi)) }
+        if let feels = environment["heatIndexF"] ?? environment["temperatureF"] {
+            parts.append("Feels \(Int(feels.rounded()))°F")
         }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.thinMaterial)
+        return parts.isEmpty ? "Your heart helper" : parts.joined(separator: " · ")
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Ask a question about today's air or weather. Answers come from heart failure guidelines (EPA, CDC, and NIH) and your area's live conditions.")
-                .font(.subheadline)
+        VStack(spacing: 18) {
+            HeartsAvatar(size: 96)
+                .padding(.top, 20)
+            Text("Hi, I'm HEARTS")
+                .font(.largeTitle.weight(.heavy))
+                .fontDesign(.rounded)
+            Text("Ask me anything about today's air, weather, or your heart. I use your exposome and your last week to answer.")
+                .font(.title3)
                 .foregroundStyle(.secondary)
-            Text("Not medical advice. For chest pain or severe trouble breathing, call 911.")
-                .font(.caption)
-                .foregroundStyle(.red)
-            ForEach(suggestions, id: \.self) { suggestion in
-                Button {
-                    send(suggestion)
-                } label: {
-                    Text(suggestion)
-                        .font(.subheadline)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+                .multilineTextAlignment(.center)
+
+            VStack(spacing: 12) {
+                ForEach(suggestions, id: \.1) { icon, question in
+                    Button {
+                        send(question)
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: icon)
+                                .font(.title2)
+                                .foregroundStyle(.red)
+                                .frame(width: 34)
+                            Text(question)
+                                .font(.title3.weight(.medium))
+                                .multilineTextAlignment(.leading)
+                            Spacer()
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(.blue)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+
+            Text("HEARTS gives general tips from heart failure guidelines. It is not your doctor. For chest pain or severe trouble breathing, call 911.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var thinking: some View {
+        HStack(spacing: 12) {
+            HeartsAvatar(size: 40)
+            Text("HEARTS is checking the guidelines...")
+                .font(.title3.weight(.medium))
+                .shimmering()
+        }
+        .padding(14)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
     }
 
     private var inputBar: some View {
-        HStack(spacing: 10) {
-            TextField("Type your question", text: $draft, axis: .vertical)
-                .lineLimit(1...4)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.background, in: RoundedRectangle(cornerRadius: 20))
+        HStack(spacing: 12) {
+            TextField("Type your question...", text: $draft, axis: .vertical)
+                .font(.title3)
+                .lineLimit(1...5)
+                .focused($typing)
+                .submitLabel(.send)
                 .onSubmit { send(draft) }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
 
             Button {
                 send(draft)
             } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 32))
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 58, height: 58)
+                    .background((canSend ? Color.blue : Color.gray).gradient, in: Circle())
             }
-            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!canSend)
+            .accessibilityLabel("Send")
         }
-        .padding(12)
-        .background(.thinMaterial)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var canSend: Bool {
+        !isSending && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     // MARK: - Sending
@@ -151,71 +230,147 @@ struct AgentChatView: View {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isSending else { return }
         draft = ""
-        messages.append(ChatMessage(role: .user, text: question))
-        isSending = true
+        withAnimation { messages.append(ChatMessage(role: .user, text: question)) }
 
+        // Safety guardrail: warning signs go straight to the care team / 911, not to the AI
+        if let warning = RedFlag.check(question) {
+            withAnimation { messages.append(ChatMessage(role: .redFlag, text: warning)) }
+            return
+        }
+
+        isSending = true
         Task {
             do {
                 let reply = try await client.ask(question: question,
                                                  patient: patient,
-                                                 environment: environment)
-                messages.append(ChatMessage(role: .agent, text: reply.answer, sources: reply.sources))
+                                                 environment: environment,
+                                                 patientId: patientId)
+                withAnimation {
+                    messages.append(ChatMessage(role: .agent, text: reply.answer,
+                                                sources: reply.sources, twinLevel: reply.twin?.level))
+                }
+                answers += 1
             } catch {
-                messages.append(ChatMessage(
-                    role: .error,
-                    text: "Couldn't reach the HEARTS agent. \(error.localizedDescription)"
-                ))
+                withAnimation {
+                    messages.append(ChatMessage(role: .error,
+                                                text: "Couldn't reach HEARTS. Check your internet and try again."))
+                }
             }
             isSending = false
         }
     }
 }
 
-// How each message looks. Agent answers also list the guidelines they used.
+// The HEARTS "face": a red heart in a glass circle that gently beats
+struct HeartsAvatar: View {
+    var size: CGFloat = 44
+
+    var body: some View {
+        Image(systemName: "heart.fill")
+            .font(.system(size: size * 0.5, weight: .bold))
+            .foregroundStyle(LinearGradient(colors: [.pink, .red], startPoint: .top, endPoint: .bottom))
+            .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2.5)))
+            .frame(width: size, height: size)
+            .glassEffect(.regular, in: Circle())
+    }
+}
+
+// How each message looks. Agent answers list the guidelines they used (tap to open the source).
 private struct MessageBubble: View {
     let message: ChatMessage
 
     var body: some View {
-        HStack {
-            if message.role == .user { Spacer(minLength: 40) }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(message.text)
-                    .font(.body)
-                    .foregroundStyle(message.role == .user ? .white : .primary)
-                if !message.sources.isEmpty {
+        HStack(alignment: .bottom, spacing: 10) {
+            if message.role == .user {
+                Spacer(minLength: 50)
+            } else {
+                HeartsAvatar(size: 40)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                if message.role == .redFlag {
+                    Label("This could be serious", systemImage: "exclamationmark.triangle.fill")
+                        .font(.title3.weight(.heavy))
+                }
+
+                // Shows the answer used the patient's twin
+                if let level = message.twinLevel {
+                    Label("Knows your week: \(level) risk", systemImage: "person.crop.circle.badge.checkmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(riskColor(level))
+                }
+
+                Text(formatted(message.text))
+                    .font(.title3)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if message.role == .agent && !message.sources.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Based on:")
-                            .font(.caption2.weight(.bold))
+                            .font(.footnote.weight(.bold))
                             .foregroundStyle(.secondary)
                         ForEach(message.sources) { source in
-                            // Tap the source to open the government page it came from
                             if let link = source.link, let url = URL(string: link) {
-                                Link("• \(source.title) (\(source.source))", destination: url)
-                                    .font(.caption2)
+                                Link(destination: url) {
+                                    Label(source.title + " (" + source.source + ")", systemImage: "link")
+                                        .font(.footnote)
+                                }
                             } else {
-                                Text("• \(source.title) (\(source.source))")
-                                    .font(.caption2)
+                                Text("• " + source.title + " (" + source.source + ")")
+                                    .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
                         }
                     }
                 }
             }
-            .padding(12)
-            .background(bubbleColor, in: RoundedRectangle(cornerRadius: 16))
-            if message.role != .user { Spacer(minLength: 40) }
+            .foregroundStyle(message.role == .user || message.role == .redFlag ? Color.white : Color.primary)
+            .padding(16)
+            .background(bubbleBackground, in: RoundedRectangle(cornerRadius: 22))
+            .glassEffect(message.role == .agent ? .regular : .identity, in: RoundedRectangle(cornerRadius: 22))
+
+            if message.role != .user { Spacer(minLength: 30) }
         }
     }
 
-    private var bubbleColor: Color {
+    private var bubbleBackground: AnyShapeStyle {
         switch message.role {
-        case .user:  return .blue
-        case .agent: return Color(.secondarySystemGroupedBackground)
-        case .error: return .red.opacity(0.15)
+        case .user: return AnyShapeStyle(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .redFlag: return AnyShapeStyle(LinearGradient(colors: [.red, Color(red: 0.7, green: 0, blue: 0.1)], startPoint: .top, endPoint: .bottom))
+        case .error: return AnyShapeStyle(Color.red.opacity(0.15))
+        case .agent: return AnyShapeStyle(Color.clear)
         }
+    }
+
+    // Turns **bold** from Gemini into real bold text
+    private func formatted(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+    }
+}
+
+// Hard safety guardrail from our research plan (Aim 1, Step 6):
+// if a patient mentions a heart failure warning sign, HEARTS does NOT give AI advice.
+// It tells them to call 911 or their care team right away.
+enum RedFlag {
+    static func check(_ text: String) -> String? {
+        let t = text.lowercased()
+        let emergency = ["chest pain", "chest hurts", "chest pressure", "faint", "passed out", "pass out",
+                         "can't breathe", "cant breathe", "cannot breathe", "can not breathe", "struggling to breathe"]
+        let callCareTeam = ["short of breath", "shortness of breath", "trouble breathing", "hard to breathe",
+                            "swollen", "swelling", "gained weight", "weight gain", "gained 2", "gained 3", "gained 5",
+                            "dizzy", "light headed", "lightheaded", "racing heart", "heart is racing", "pounding heart"]
+
+        if emergency.contains(where: { t.contains($0) }) {
+            return "Please call 911 now or have someone take you to the emergency room. Chest pain, fainting, or not being able to breathe needs help right away. HEARTS can't help with this."
+        }
+        if callCareTeam.contains(where: { t.contains($0) }) {
+            return "Please call your heart care team today. Shortness of breath, swelling, sudden weight gain (2 to 3 pounds in a day or 5 in a week), or dizziness can mean your heart failure is getting worse. If it gets bad or you have chest pain, call 911."
+        }
+        return nil
     }
 }
 
 #Preview {
-    AgentChatView(environment: ["aqi": 162, "temperatureF": 88])
+    AgentChatView(environment: ["aqi": 120, "temperatureF": 88])
 }
