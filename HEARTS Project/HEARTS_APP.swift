@@ -11,6 +11,8 @@ struct HEARTSApp: App {
     init() {
         // Lets HEARTS show notifications even while the app is open
         NotificationManager.shared.setUp()
+        // Our own font (Nunito)
+        HeartsFont.register()
     }
 
     var body: some Scene {
