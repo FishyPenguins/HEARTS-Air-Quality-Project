@@ -14,6 +14,18 @@ struct TwinPatient: Codable, Identifiable, Hashable {
     let takesWaterPills: Bool
     let recentHospitalStay: Bool
     let notes: String?
+    // These are only filled in for profiles a patient made in the app
+    let ef: Int?
+    let weight: Double?
+    let meds: String?
+    let townName: String?
+    let madeInApp: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, age, nyhaClass, zip, takesWaterPills, recentHospitalStay, notes
+        case ef, weight, meds, madeInApp
+        case townName = "town"
+    }
 
     // NYHA class 1-4 written as I, II, III, IV
     var nyhaText: String {
@@ -91,10 +103,22 @@ struct TwinRisk: Codable {
     }
 }
 
+// One weigh-in (the patient types it in on the My Week tab)
+struct TwinWeight: Codable, Identifiable {
+    let day: String
+    let pounds: Double
+    var id: String { day }
+
+    var shortName: String {
+        TwinDay(day: day, aqi: nil, pm25: nil, tempHigh: nil, tempLow: nil, heatIndex: nil).shortName
+    }
+}
+
 // Everything about one patient's twin
 struct Twin: Codable {
     let patient: TwinPatient
     let days: [TwinDay]
+    let weights: [TwinWeight]?
     let risk: TwinRisk
 }
 
