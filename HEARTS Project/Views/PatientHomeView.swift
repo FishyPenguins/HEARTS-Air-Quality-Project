@@ -28,22 +28,22 @@ struct PatientHomeView: View {
         let actions = HeaderActions(openProfile: { showProfile = true },
                                     openSettings: { showSettings = true })
 
-        Group {
-            switch tab {
-            case .today:
-                TodayView(store: store, actions: actions,
-                          openChat: { question in
-                              pendingQuestion = question
-                              showChat = true
-                          },
-                          openTab: { tab = $0 })
-            case .exposome:
-                ExposomeTabView(store: store, actions: actions)
-            case .week:
-                MyWeekView(store: store, actions: actions)
-            case .alerts:
-                AlertsView(store: store, actions: actions)
-            }
+        // All four tabs stay loaded and we just show the picked one.
+        // (Rebuilding a tab every time you switched is what caused the pause.)
+        ZStack {
+            TodayView(store: store, actions: actions, isVisible: tab == .today,
+                      openChat: { question in
+                          pendingQuestion = question
+                          showChat = true
+                      },
+                      openTab: { tab = $0 })
+                .tabLayer(tab == .today)
+            ExposomeTabView(store: store, actions: actions)
+                .tabLayer(tab == .exposome)
+            MyWeekView(store: store, actions: actions)
+                .tabLayer(tab == .week)
+            AlertsView(store: store, actions: actions)
+                .tabLayer(tab == .alerts)
         }
         .safeAreaInset(edge: .bottom) {
             HeartTabBar(tab: $tab, alertCount: store.activeAlerts.count) {
@@ -96,19 +96,29 @@ struct HeartTabBar: View {
     @State private var heartTaps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            tabButton(.today, title: "Today", icon: "sun.max.fill")
-            tabButton(.exposome, title: "Exposome", icon: "leaf.fill")
-            heartButton
-            tabButton(.week, title: "My Week", icon: "calendar")
-            tabButton(.alerts, title: "Alerts", icon: "bell.fill", badge: alertCount)
+        // The heart is part of the bar's layout (not floating over the screen),
+        // so taps near it can't fall through to a card underneath.
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 30)
+                .fill(Color(white: 0.12))
+                .overlay(RoundedRectangle(cornerRadius: 30).stroke(Color.white.opacity(0.08), lineWidth: 1))
+                .shadow(color: .black.opacity(0.6), radius: 20, y: 6)
+                .frame(height: 78)
+
+            HStack(alignment: .bottom, spacing: 0) {
+                tabButton(.today, title: "Today", icon: "sun.max.fill")
+                tabButton(.exposome, title: "Exposome", icon: "leaf.fill")
+                heartButton
+                tabButton(.week, title: "My Week", icon: "calendar")
+                tabButton(.alerts, title: "Alerts", icon: "bell.fill", badge: alertCount)
+            }
+            .padding(.horizontal, 8)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 80)
-        .glassEffect(.regular, in: Capsule())
+        .frame(height: 104)
+        .contentShape(Rectangle())   // the whole bar area belongs to the bar
         .frame(maxWidth: 680)
         .padding(.horizontal, 14)
-        .padding(.bottom, 4)
+        .padding(.bottom, 2)
     }
 
     private func tabButton(_ value: PatientHomeView.PatientTab, title: String, icon: String, badge: Int = 0) -> some View {
@@ -122,60 +132,74 @@ struct HeartTabBar: View {
                     .overlay(alignment: .topTrailing) {
                         if badge > 0 {
                             Text("\(badge)")
-                                .font(.caption2.weight(.bold))
+                                .font(.hearts(.caption2, .bold))
                                 .foregroundStyle(.white)
                                 .frame(minWidth: 18, minHeight: 18)
-                                .background(.red, in: Circle())
+                                .background(heartsRed, in: Circle())
                                 .offset(x: 10, y: -6)
                         }
                     }
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(.hearts(.caption, .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(picked ? Color.pink : Color.white)
+            .foregroundStyle(picked ? heartsRed : Color(white: 0.75))
             .frame(maxWidth: .infinity)
-            .frame(height: 64)
-            .background(picked ? Color.white.opacity(0.12) : Color.clear, in: Capsule())
+            .frame(height: 62)
+            .background(picked ? heartsRed.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 20))
+            .contentShape(Rectangle())   // tap anywhere in the tab, not just on the icon
+            .padding(.bottom, 8)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .sensoryFeedback(.selection, trigger: picked)
     }
 
-    // The big glowing heart that sticks up out of the bar
+    // The big heart in the middle (it rises a little above the bar)
     private var heartButton: some View {
         Button {
             heartTaps += 1
             openChat()
         } label: {
             ZStack {
-                // Slow "heartbeat" ring behind the heart
                 Circle()
-                    .stroke(Color.red.opacity(0.5), lineWidth: 3)
-                    .frame(width: 92, height: 92)
+                    .stroke(heartsRed.opacity(0.5), lineWidth: 3)
+                    .frame(width: 86, height: 86)
                     .phaseAnimator([false, true]) { ring, grown in
-                        ring.scaleEffect(grown ? 1.3 : 0.95).opacity(grown ? 0 : 0.9)
+                        ring.scaleEffect(grown ? 1.25 : 0.95).opacity(grown ? 0 : 0.9)
                     } animation: { _ in .easeOut(duration: 1.8) }
                 Circle()
-                    .fill(LinearGradient(colors: [.pink, .red, Color(red: 0.6, green: 0, blue: 0.15)],
+                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.5), heartsRed, Color(red: 0.7, green: 0.05, blue: 0.2)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 88, height: 88)
-                    .shadow(color: .red.opacity(0.6), radius: 16, y: 4)
+                    .frame(width: 82, height: 82)
+                    .overlay(Circle().stroke(Color.black, lineWidth: 5))
+                    .shadow(color: heartsRed.opacity(0.5), radius: 14, y: 4)
                 Image(systemName: "heart.fill")
-                    .font(.system(size: 42, weight: .bold))
+                    .font(.system(size: 38, weight: .bold))
                     .foregroundStyle(.white)
                     .symbolEffect(.bounce, options: .repeat(.periodic(delay: 1.4)))
             }
-            .offset(y: -22)
-            .frame(width: 96)
+            .frame(width: 96, height: 100)
+            .contentShape(Circle())
+            .padding(.bottom, 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .changeEffect(.spray(origin: .center) {
-            Image(systemName: "heart.fill").foregroundStyle(.red)
+            Image(systemName: "heart.fill").foregroundStyle(heartsRed)
         }, value: heartTaps)
         .sensoryFeedback(.impact(weight: .medium), trigger: heartTaps)
         .accessibilityLabel("Ask HEARTS")
+    }
+}
+
+extension View {
+    // Shows a tab when it's picked and hides it (without throwing it away) when it's not
+    func tabLayer(_ visible: Bool) -> some View {
+        self
+            .opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
+            .zIndex(visible ? 1 : 0)
     }
 }
 
@@ -184,6 +208,7 @@ struct HeartTabBar: View {
 struct TodayView: View {
     let store: PatientStore
     let actions: HeaderActions
+    var isVisible = true
     let openChat: (String?) -> Void
     let openTab: (PatientHomeView.PatientTab) -> Void
 
@@ -248,15 +273,14 @@ struct TodayView: View {
 
         return DarkCard(title: "Heart Check") {
             HStack(spacing: 24) {
-                FillingHeart(fill: heartFill(points: points), color: color,
+                FillingHeart(fill: heartFill(points: points), color: color, paused: !isVisible,
                              beatsPerMinute: level == "high" ? 100 : level == "medium" ? 80 : 60,
                              size: sizeClass == .regular ? 230 : 170)
 
                 VStack(alignment: .leading, spacing: 14) {
                     Text(message.title)
-                        .font(.title.weight(.heavy))
-                        .fontDesign(.rounded)
-                        .foregroundStyle(color)
+                        .font(.hearts(.title, .heavy))
+                            .foregroundStyle(color)
                         .fixedSize(horizontal: false, vertical: true)
                     if let aqi = store.todayAQI {
                         readingRow("aqi.medium", "Air", "\(Int(aqi)) · " + airWords(aqi), aqiColor(aqi))
@@ -273,7 +297,7 @@ struct TodayView: View {
                 .padding(.top, 6)
 
             Text(message.advice)
-                .font(.title3)
+                .font(.hearts(.title3))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -286,11 +310,10 @@ struct TodayView: View {
                 .frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 0) {
                 Text(name)
-                    .font(.headline)
+                    .font(.hearts(.headline))
                     .foregroundStyle(.secondary)
                 Text(value)
-                    .font(.title3.weight(.bold))
-                    .fontDesign(.rounded)
+                    .font(.hearts(.title3, .bold))
             }
         }
     }
@@ -301,44 +324,44 @@ struct TodayView: View {
         Button { openTab(.exposome) } label: {
             DarkCard(title: "Air Quality", showsArrow: true, minHeight: 270) {
                 Text("Today")
-                    .font(.title3)
+                    .font(.hearts(.title3))
                 if let aqi = store.todayAQI {
                     Text("\(Int(aqi))")
-                        .font(.system(size: 52, weight: .semibold, design: .rounded))
+                        .font(.hearts(size: 52, .semibold))
                         .foregroundStyle(aqiColor(aqi))
                     Text(airWords(aqi))
-                        .font(.headline)
+                        .font(.hearts(.headline))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("—").font(.system(size: 52, weight: .semibold, design: .rounded))
+                    Text("—").font(.hearts(size: 52, .semibold))
                 }
                 MiniWeekBars(values: (store.twin?.days ?? []).map { ($0.shortName, $0.aqi ?? 0) },
                              color: { aqiColor($0) })
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 
     private var heatCard: some View {
         Button { openTab(.exposome) } label: {
             DarkCard(title: "Feels Like", showsArrow: true, minHeight: 270) {
                 Text("Today")
-                    .font(.title3)
+                    .font(.hearts(.title3))
                 if let feels = store.todayFeelsLike {
                     Text("\(Int(feels.rounded()))°")
-                        .font(.system(size: 52, weight: .semibold, design: .rounded))
+                        .font(.hearts(size: 52, .semibold))
                         .foregroundStyle(feels >= 90 ? .orange : feels <= 32 ? .cyan : .yellow)
                     Text(feels >= 90 ? "Hot" : feels <= 32 ? "Freezing" : "Comfortable")
-                        .font(.headline)
+                        .font(.hearts(.headline))
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("—").font(.system(size: 52, weight: .semibold, design: .rounded))
+                    Text("—").font(.hearts(size: 52, .semibold))
                 }
                 MiniWeekBars(values: (store.twin?.days ?? []).map { ($0.shortName, $0.heatIndex ?? $0.tempHigh ?? 0) },
                              color: { $0 >= 90 ? .orange : $0 <= 40 ? .cyan : .yellow })
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 
     private var adviceCard: some View {
@@ -352,15 +375,15 @@ struct TodayView: View {
                     .symbolEffect(.breathe, options: .repeating)
                     .padding(.vertical, 6)
                 Text(message.advice)
-                    .font(.title3)
+                    .font(.hearts(.title3))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Text("Tap for more tips")
-                    .font(.headline)
-                    .foregroundStyle(.pink)
+                    .font(.hearts(.headline))
+                    .foregroundStyle(heartsRed)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 
     private var watchOutCard: some View {
@@ -372,20 +395,20 @@ struct TodayView: View {
                         .foregroundStyle(.green)
                         .padding(.vertical, 6)
                     Text("Everything around you looks okay right now.")
-                        .font(.title3)
+                        .font(.hearts(.title3))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     ForEach(store.concerns.prefix(4)) { item in
                         HStack(spacing: 10) {
                             Image(systemName: item.factor.symbolName)
-                                .font(.title3)
+                                .font(.hearts(.title3))
                                 .foregroundStyle(item.factor.color)
                                 .frame(width: 30)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(item.factor.shortName)
-                                    .font(.headline)
+                                    .font(.hearts(.headline))
                                 Text(item.rating.word)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.hearts(.subheadline, .semibold))
                                     .foregroundStyle(item.rating.color)
                             }
                         }
@@ -393,7 +416,7 @@ struct TodayView: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 
     private var weightCard: some View {
@@ -401,20 +424,20 @@ struct TodayView: View {
         return Button { showWeight = true } label: {
             DarkCard(title: "Weight", showsArrow: true, minHeight: 270) {
                 Text(weights.last.map { $0.day == todayString ? "Today" : "Last weigh-in" } ?? "Today")
-                    .font(.title3)
+                    .font(.hearts(.title3))
                 if let last = weights.last {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text("\(Int(last.pounds.rounded()))")
-                            .font(.system(size: 52, weight: .semibold, design: .rounded))
+                            .font(.hearts(size: 52, .semibold))
                             .foregroundStyle(.purple)
                         Text("LB")
-                            .font(.title2.weight(.bold))
+                            .font(.hearts(.title2, .bold))
                             .foregroundStyle(.purple)
                     }
                     if weights.count >= 2 {
                         let change = last.pounds - weights[weights.count - 2].pounds
                         Text(change >= 0 ? "Up \(String(format: "%.1f", change)) lb" : "Down \(String(format: "%.1f", -change)) lb")
-                            .font(.headline)
+                            .font(.hearts(.headline))
                             .foregroundStyle(change >= 3 ? .red : .secondary)
                     }
                 } else {
@@ -423,12 +446,12 @@ struct TodayView: View {
                         .foregroundStyle(.purple)
                         .padding(.vertical, 6)
                     Text("Weigh yourself each morning. Tap to add it.")
-                        .font(.title3)
+                        .font(.hearts(.title3))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 
     private var askCard: some View {
@@ -439,17 +462,17 @@ struct TodayView: View {
                 } label: {
                     HStack {
                         Text(question)
-                            .font(.headline)
+                            .font(.hearts(.headline))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 4)
                         Image(systemName: "arrow.up.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(.pink)
+                            .font(.hearts(.title2))
+                            .foregroundStyle(heartsRed)
                     }
                     .padding(12)
                     .background(Color(white: 0.18), in: RoundedRectangle(cornerRadius: 16))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
             }
         }
     }
@@ -459,17 +482,17 @@ struct TodayView: View {
         DarkCard(title: twin.risk.reasons.isEmpty ? "Nothing is raising your risk" : "Why today matters") {
             if twin.risk.reasons.isEmpty {
                 Text("Your air and weather have been good this week. Keep checking each morning.")
-                    .font(.title3)
+                    .font(.hearts(.title3))
                     .foregroundStyle(.secondary)
             }
             ForEach(twin.risk.reasons.prefix(5), id: \.self) { reason in
                 HStack(alignment: .top, spacing: 14) {
                     Image(systemName: reasonIcon(reason.text))
-                        .font(.title2)
+                        .font(.hearts(.title2))
                         .foregroundStyle(riskColor(twin.risk.level))
                         .frame(width: 34)
                     Text(reason.text)
-                        .font(.title3)
+                        .font(.hearts(.title3))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -479,21 +502,21 @@ struct TodayView: View {
     private func errorCard(_ text: String) -> some View {
         DarkCard(title: "Can't connect") {
             Text(text)
-                .font(.title3)
+                .font(.hearts(.title3))
             Button("Try again") {
                 Task { await store.refresh(force: true) }
             }
-            .font(.title3.weight(.semibold))
-            .buttonStyle(.glassProminent)
+            .font(.hearts(.title3, .semibold))
+            .buttonStyle(HeartsButtonStyle())
         }
     }
 
     private var emergencyNote: some View {
         HStack(spacing: 12) {
             Image(systemName: "phone.fill")
-                .font(.title2)
+                .font(.hearts(.title2))
             Text("Chest pain, fainting, or can't breathe? Call 911.")
-                .font(.title3.weight(.semibold))
+                .font(.hearts(.title3, .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.red)
@@ -528,13 +551,14 @@ func heartColor(points: Int) -> Color {
 struct FillingHeart: View {
     let fill: Double            // 0 to 1
     let color: Color
+    var paused = false
     var beatsPerMinute: Double = 60
     var size: CGFloat = 180
 
     @State private var shownFill = 0.0
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: paused)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
                 // Empty heart
@@ -635,7 +659,7 @@ struct HeartScale: View {
                 Spacer()
                 Text("High")
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.hearts(.subheadline, .semibold))
             .foregroundStyle(.secondary)
         }
     }
@@ -662,7 +686,7 @@ struct MiniWeekBars: View {
                     AxisValueLabel {
                         if let label = value.as(String.self) {
                             Text(String(label.prefix(1)))
-                                .font(.caption.weight(.semibold))
+                                .font(.hearts(.caption, .semibold))
                         }
                     }
                 }
@@ -687,7 +711,7 @@ struct ExposomeTabView: View {
                              patientName: store.twin?.patient.name,
                              actions: actions)
                 Text("Everything around you that can affect your heart. HEARTS looks at all of these together. Tap one to learn more.")
-                    .font(.title3)
+                    .font(.hearts(.title3))
                     .foregroundStyle(.secondary)
                 ExposomeGridView(statuses: store.exposome.statuses, showsHeader: false)
             }

@@ -51,85 +51,89 @@ struct AgentChatView: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
-                        if messages.isEmpty { welcome }
-                        ForEach(messages) { message in
-                            MessageBubble(message: message)
-                                .id(message.id)
-                                .transition(.movingParts.boing(edge: .bottom).combined(with: .opacity))
-                        }
-                        if isSending { thinking.id("thinking") }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    if messages.isEmpty { welcome }
+                    ForEach(messages) { message in
+                        MessageBubble(message: message)
+                            .id(message.id)
+                            .transition(.movingParts.boing(edge: .bottom).combined(with: .opacity))
                     }
-                    .padding(16)
-                    .frame(maxWidth: 760)
-                    .frame(maxWidth: .infinity)
+                    if isSending { thinking.id("thinking") }
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .onChange(of: messages.count) { _, _ in
-                    if let lastID = messages.last?.id {
-                        withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
-                    }
-                }
-                .onChange(of: isSending) { _, sending in
-                    if sending { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } }
+                .padding(16)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: messages.count) { _, _ in
+                if let lastID = messages.last?.id {
+                    withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
                 }
             }
-            .safeAreaInset(edge: .bottom) { inputBar }
-            .background(RiskBackground(level: "low"))
-            .onDisappear { VoiceReader.shared.stop() }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if showsClose {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Close") { dismiss() }
-                            .font(.title3)
-                    }
-                }
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 8) {
-                        HeartsAvatar(size: 30)
-                            .changeEffect(.spray(origin: .center) {
-                                Image(systemName: "heart.fill").foregroundStyle(.red)
-                            }, value: answers)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("HEARTS")
-                                .font(.headline.weight(.heavy))
-                                .fontDesign(.rounded)
-                            Text(conditionsLine)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    // Quick on/off for voice mode
-                    Button {
-                        voiceMode.toggle()
-                        if !voiceMode { VoiceReader.shared.stop() }
-                    } label: {
-                        Label("Voice", systemImage: voiceMode ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                    }
-                }
-                if !messages.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            withAnimation { messages.removeAll() }
-                        } label: {
-                            Label("New chat", systemImage: "square.and.pencil")
-                        }
-                    }
-                }
-            }
-            .task(id: pendingQuestion) {
-                if let question = pendingQuestion {
-                    pendingQuestion = nil
-                    send(question)
-                }
+            .onChange(of: isSending) { _, sending in
+                if sending { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } }
             }
         }
+        .safeAreaInset(edge: .top) { topBar }
+        .safeAreaInset(edge: .bottom) { inputBar }
+        .background(Color.black.ignoresSafeArea())
+        .foregroundStyle(.white)
+        .onDisappear { VoiceReader.shared.stop() }
+        .task(id: pendingQuestion) {
+            if let question = pendingQuestion {
+                pendingQuestion = nil
+                send(question)
+            }
+        }
+    }
+
+    // Our own top bar: close, HEARTS, voice on/off, new chat
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            if showsClose {
+                circleButton("xmark") { dismiss() }
+                    .accessibilityLabel("Close")
+            }
+            HeartsAvatar(size: 42)
+                .changeEffect(.spray(origin: .center) {
+                    Image(systemName: "heart.fill").foregroundStyle(heartsRed)
+                }, value: answers)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("HEARTS")
+                    .font(.hearts(.title3, .black))
+                Text(conditionsLine)
+                    .font(.hearts(.subheadline))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            circleButton(voiceMode ? "speaker.wave.2.fill" : "speaker.slash.fill", tint: voiceMode ? heartsRed : nil) {
+                voiceMode.toggle()
+                if !voiceMode { VoiceReader.shared.stop() }
+            }
+            .accessibilityLabel(voiceMode ? "Voice on" : "Voice off")
+            if !messages.isEmpty {
+                circleButton("square.and.pencil") {
+                    withAnimation { messages.removeAll() }
+                }
+                .accessibilityLabel("New chat")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.black.opacity(0.92))
+    }
+
+    private func circleButton(_ icon: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 50, height: 50)
+                .background(tint ?? Color(white: 0.18), in: Circle())
+        }
+        .buttonStyle(PressableStyle())
     }
 
     // MARK: - Pieces
@@ -148,10 +152,9 @@ struct AgentChatView: View {
             HeartsAvatar(size: 96)
                 .padding(.top, 20)
             Text("Hi, I'm HEARTS")
-                .font(.largeTitle.weight(.heavy))
-                .fontDesign(.rounded)
-            Text("Ask me anything about today's air, weather, or your heart. I use your exposome and your last week to answer.")
-                .font(.title3)
+                .font(.hearts(.largeTitle, .heavy))
+                            Text("Ask me anything about today's air, weather, or your heart. I use your exposome and your last week to answer.")
+                .font(.hearts(.title3))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
@@ -162,27 +165,27 @@ struct AgentChatView: View {
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: icon)
-                                .font(.title2)
-                                .foregroundStyle(.red)
+                                .font(.hearts(.title2))
+                                .foregroundStyle(heartsRed)
                                 .frame(width: 34)
                             Text(question)
-                                .font(.title3.weight(.medium))
+                                .font(.hearts(.title3, .medium))
                                 .multilineTextAlignment(.leading)
                             Spacer()
                             Image(systemName: "arrow.up.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(.blue)
+                                .font(.hearts(.title2))
+                                .foregroundStyle(heartsRed)
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, minHeight: 64)
-                        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20))
+                        .background(cardColor, in: RoundedRectangle(cornerRadius: 20))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                 }
             }
 
             Text("HEARTS gives general tips from heart failure guidelines. It is not your doctor. For chest pain or severe trouble breathing, call 911.")
-                .font(.callout)
+                .font(.hearts(.callout))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -192,25 +195,25 @@ struct AgentChatView: View {
     private var thinking: some View {
         HStack(spacing: 12) {
             HeartsAvatar(size: 40)
-            Text("HEARTS is checking the guidelines...")
-                .font(.title3.weight(.medium))
+            Text("HEARTS is thinking...")
+                .font(.hearts(.title3, .medium))
                 .shimmering()
         }
         .padding(14)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+        .background(cardColor, in: RoundedRectangle(cornerRadius: 22))
     }
 
     private var inputBar: some View {
         HStack(spacing: 12) {
             TextField("Type your question...", text: $draft, axis: .vertical)
-                .font(.title3)
+                .font(.hearts(.title3))
                 .lineLimit(1...5)
                 .focused($typing)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
+                .background(cardColor, in: RoundedRectangle(cornerRadius: 26))
 
             Button {
                 send(draft)
@@ -219,7 +222,7 @@ struct AgentChatView: View {
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 58, height: 58)
-                    .background((canSend ? Color.blue : Color.gray).gradient, in: Circle())
+                    .background((canSend ? heartsRed : Color.gray).gradient, in: Circle())
             }
             .disabled(!canSend)
             .accessibilityLabel("Send")
@@ -274,17 +277,17 @@ struct AgentChatView: View {
     }
 }
 
-// The HEARTS "face": a red heart in a glass circle that gently beats
+// The HEARTS "face": a red heart in a dark circle that gently beats
 struct HeartsAvatar: View {
     var size: CGFloat = 44
 
     var body: some View {
         Image(systemName: "heart.fill")
             .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(LinearGradient(colors: [.pink, .red], startPoint: .top, endPoint: .bottom))
+            .foregroundStyle(heartsRed.gradient)
             .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2.5)))
             .frame(width: size, height: size)
-            .glassEffect(.regular, in: Circle())
+            .background(cardColor, in: Circle())
     }
 }
 
@@ -303,18 +306,18 @@ private struct MessageBubble: View {
             VStack(alignment: .leading, spacing: 10) {
                 if message.role == .redFlag {
                     Label("This could be serious", systemImage: "exclamationmark.triangle.fill")
-                        .font(.title3.weight(.heavy))
+                        .font(.hearts(.title3, .heavy))
                 }
 
                 // Shows the answer used the patient's twin
                 if let level = message.twinLevel {
                     Label("Knows your week: \(level) risk", systemImage: "person.crop.circle.badge.checkmark")
-                        .font(.footnote.weight(.semibold))
+                        .font(.hearts(.footnote, .semibold))
                         .foregroundStyle(riskColor(level))
                 }
 
                 Text(formatted(message.text))
-                    .font(.title3)
+                    .font(.hearts(.title3))
                     .fixedSize(horizontal: false, vertical: true)
 
                 if message.role == .agent || message.role == .redFlag {
@@ -322,26 +325,29 @@ private struct MessageBubble: View {
                         VoiceReader.shared.speak(message.text)
                     } label: {
                         Label("Read out loud", systemImage: "speaker.wave.2.fill")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.hearts(.subheadline, .bold))
+                            .foregroundStyle(message.role == .redFlag ? Color.white : heartsRed)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background((message.role == .redFlag ? Color.white : heartsRed).opacity(0.18), in: Capsule())
                     }
-                    .buttonStyle(.bordered)
-                    .tint(message.role == .redFlag ? .white : .pink)
+                    .buttonStyle(PressableStyle())
                 }
 
                 if message.role == .agent && !message.sources.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Based on:")
-                            .font(.footnote.weight(.bold))
+                            .font(.hearts(.footnote, .bold))
                             .foregroundStyle(.secondary)
                         ForEach(message.sources) { source in
                             if let link = source.link, let url = URL(string: link) {
                                 Link(destination: url) {
                                     Label(source.title + " (" + source.source + ")", systemImage: "link")
-                                        .font(.footnote)
+                                        .font(.hearts(.footnote))
                                 }
                             } else {
                                 Text("• " + source.title + " (" + source.source + ")")
-                                    .font(.footnote)
+                                    .font(.hearts(.footnote))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -351,7 +357,6 @@ private struct MessageBubble: View {
             .foregroundStyle(message.role == .user || message.role == .redFlag ? Color.white : Color.primary)
             .padding(16)
             .background(bubbleBackground, in: RoundedRectangle(cornerRadius: 22))
-            .glassEffect(message.role == .agent ? .regular : .identity, in: RoundedRectangle(cornerRadius: 22))
 
             if message.role != .user { Spacer(minLength: 30) }
         }
@@ -359,10 +364,10 @@ private struct MessageBubble: View {
 
     private var bubbleBackground: AnyShapeStyle {
         switch message.role {
-        case .user: return AnyShapeStyle(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .user: return AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.5), heartsRed], startPoint: .topLeading, endPoint: .bottomTrailing))
         case .redFlag: return AnyShapeStyle(LinearGradient(colors: [.red, Color(red: 0.7, green: 0, blue: 0.1)], startPoint: .top, endPoint: .bottom))
         case .error: return AnyShapeStyle(Color.red.opacity(0.15))
-        case .agent: return AnyShapeStyle(Color.clear)
+        case .agent: return AnyShapeStyle(cardColor)
         }
     }
 

@@ -31,23 +31,22 @@ struct BigButton: View {
         } label: {
             HStack(spacing: 16) {
                 Image(systemName: icon)
-                    .font(.title2.weight(.semibold))
+                    .font(.hearts(.title2, .semibold))
                     .frame(width: 52, height: 52)
                     .background(.white.opacity(0.22), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.title2.weight(.bold))
-                        .fontDesign(.rounded)
-                    if let subtitle {
+                        .font(.hearts(.title2, .bold))
+                        if let subtitle {
                         Text(subtitle)
-                            .font(.body)
+                            .font(.hearts(.body))
                             .opacity(0.9)
                     }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.title3.weight(.bold))
+                    .font(.hearts(.title3, .bold))
                     .opacity(0.8)
             }
             .foregroundStyle(.white)
@@ -58,7 +57,7 @@ struct BigButton: View {
                         in: RoundedRectangle(cornerRadius: 24))
             .shadow(color: (colors.first ?? .blue).opacity(0.3), radius: 10, y: 5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .sensoryFeedback(.impact, trigger: taps)
     }
 }
@@ -74,8 +73,8 @@ struct WelcomeTourView: View {
         ("heart.text.square.fill", Color.red, "Ask HEARTS anything",
          "Tap the heart to chat. HEARTS answers using heart failure guidelines, the air and weather around you, and your last week."),
         ("leaf.fill", Color.green, "Your exposome",
-         "Air, heat, cold, humidity, noise, light, green space, and pollen. HEARTS watches all of them together for you."),
-        ("bell.badge.fill", Color.pink, "Alerts and your profile",
+         "Air, smog, heat, cold, humidity, pollen, and weather alerts. HEARTS watches all of them together for you."),
+        ("bell.badge.fill", heartsRed, "Alerts and your profile",
          "Turn on notifications in Settings to hear about bad air and heat. Tap the circle in the top right to add your own profile.")
     ]
 
@@ -91,13 +90,12 @@ struct WelcomeTourView: View {
                             .foregroundStyle(item.1)
                             .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2)))
                             .padding(36)
-                            .glassEffect(.regular, in: Circle())
+                            .background(cardColor, in: Circle())
                         Text(item.2)
-                            .font(.largeTitle.weight(.heavy))
-                            .fontDesign(.rounded)
-                            .multilineTextAlignment(.center)
+                            .font(.hearts(.largeTitle, .heavy))
+                                    .multilineTextAlignment(.center)
                         Text(item.3)
-                            .font(.title2)
+                            .font(.hearts(.title2))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Spacer()
@@ -111,7 +109,7 @@ struct WelcomeTourView: View {
 
             BigButton(title: page == pages.count - 1 ? "Let's start" : "Next",
                       icon: page == pages.count - 1 ? "checkmark" : "arrow.right",
-                      colors: [.red, .pink]) {
+                      colors: [heartsRed, Color(red: 0.75, green: 0.1, blue: 0.25)]) {
                 if page < pages.count - 1 {
                     withAnimation { page += 1 }
                 } else {
@@ -123,6 +121,7 @@ struct WelcomeTourView: View {
         }
         .frame(maxWidth: 700)
         .frame(maxWidth: .infinity)
-        .background(RiskBackground(level: "low"))
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
     }
 }

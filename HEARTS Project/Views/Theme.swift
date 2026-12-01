@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 
 // Shared colors and small pieces so every screen looks the same.
 
@@ -120,14 +121,13 @@ struct DarkCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(title)
-                    .font(.title2.weight(.bold))
-                    .fontDesign(.rounded)
+                    .font(.hearts(.title2, .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer()
                 if showsArrow {
                     Image(systemName: "chevron.right")
-                        .font(.headline.weight(.bold))
+                        .font(.hearts(.headline, .bold))
                         .foregroundStyle(.secondary)
                         .frame(width: 34, height: 34)
                         .background(Color(white: 0.22), in: Circle())
@@ -153,9 +153,9 @@ struct ScreenHeader: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(.hearts(size: 40, .black))
                 Text(subtitle)
-                    .font(.title3)
+                    .font(.hearts(.title3))
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -166,6 +166,7 @@ struct ScreenHeader: View {
                     .frame(width: 56, height: 56)
                     .background(Color(white: 0.18), in: Circle())
             }
+            .buttonStyle(PressableStyle())
             .accessibilityLabel("Settings")
             Button(action: actions.openProfile) {
                 Group {
@@ -179,6 +180,7 @@ struct ScreenHeader: View {
                 }
                 .overlay(Circle().stroke(Color(white: 0.3), lineWidth: 3))
             }
+            .buttonStyle(PressableStyle())
             .accessibilityLabel("Profile")
         }
         .foregroundStyle(.white)
@@ -189,4 +191,188 @@ struct ScreenHeader: View {
 struct HeaderActions {
     var openProfile: () -> Void = {}
     var openSettings: () -> Void = {}
+}
+
+// MARK: - HEARTS style (our own look, so it doesn't feel like a stock Apple app)
+
+// Our main color: a warm "heart" red
+let heartsRed = Color(red: 1.0, green: 0.32, blue: 0.40)
+
+// Our font is Nunito (free Google font, OFL license - see Fonts/Nunito-OFL.txt).
+// It's rounded and easy to read for older eyes. Loaded in HEARTS_APP.swift.
+enum HeartsFont {
+    static func register() {
+        for name in ["Nunito-Regular", "Nunito-SemiBold", "Nunito-Bold", "Nunito-ExtraBold", "Nunito-Black"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+    }
+
+    static func name(for weight: Font.Weight) -> String {
+        switch weight {
+        case .black: return "Nunito-Black"
+        case .heavy: return "Nunito-ExtraBold"
+        case .bold: return "Nunito-Bold"
+        case .semibold, .medium: return "Nunito-SemiBold"
+        default: return "Nunito-Regular"
+        }
+    }
+
+    // Same sizes as Apple's text styles, so Dynamic Type (bigger text) still works
+    static func size(for style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: return 34
+        case .title: return 28
+        case .title2: return 22
+        case .title3: return 20
+        case .headline, .body: return 17
+        case .callout: return 16
+        case .subheadline: return 15
+        case .footnote: return 13
+        case .caption: return 12
+        case .caption2: return 11
+        default: return 17
+        }
+    }
+}
+
+extension Font {
+    // .font(.hearts(.title3, .bold))
+    static func hearts(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+        let realWeight = (style == .headline && weight == .regular) ? .bold : weight
+        return .custom(HeartsFont.name(for: realWeight), size: HeartsFont.size(for: style), relativeTo: style)
+    }
+
+    // .font(.hearts(size: 52, .bold))
+    static func hearts(size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom(HeartsFont.name(for: weight), size: size)
+    }
+}
+
+// Big filled button (used instead of Apple's glass buttons)
+struct HeartsButtonStyle: ButtonStyle {
+    var color: Color = heartsRed
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.hearts(.title3, .heavy))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+// Cards and rows shrink a tiny bit when pressed so you know you tapped them
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+// Our own on/off switch: a pill with a little heart that slides over
+struct HeartsToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.spring(duration: 0.3)) { configuration.isOn.toggle() }
+        } label: {
+            HStack(spacing: 14) {
+                configuration.label
+                Spacer(minLength: 8)
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule()
+                        .fill(configuration.isOn ? heartsRed : Color(white: 0.25))
+                        .frame(width: 62, height: 34)
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 28, height: 28)
+                        .overlay {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(configuration.isOn ? heartsRed : Color(white: 0.7))
+                        }
+                        .padding(3)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: configuration.isOn)
+    }
+}
+
+// Title + Done button across the top of our sheets (instead of Apple's navigation bar)
+struct SheetHeader: View {
+    let title: String
+    var leftTitle: String? = nil
+    var leftAction: (() -> Void)? = nil
+    let done: () -> Void
+
+    var body: some View {
+        HStack {
+            if let leftTitle, let leftAction {
+                Button(leftTitle, action: leftAction)
+                    .font(.hearts(.headline))
+                    .foregroundStyle(heartsRed)
+                    .buttonStyle(PressableStyle())
+            }
+            Text(title)
+                .font(.hearts(size: 32, .black))
+            Spacer()
+            Button(action: done) {
+                Text("Done")
+                    .font(.hearts(.headline))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(heartsRed, in: Capsule())
+            }
+            .buttonStyle(PressableStyle())
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 8)
+    }
+}
+
+// One row in a settings card: colored icon, title, little explanation, and whatever goes on the right
+struct SettingsRow<Trailing: View>: View {
+    let icon: String
+    var color: Color = heartsRed
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.hearts(.title3, .bold))
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.hearts(.subheadline))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.vertical, 6)
+    }
 }
