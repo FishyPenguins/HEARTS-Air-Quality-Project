@@ -277,15 +277,14 @@ struct AgentChatView: View {
     }
 }
 
-// The HEARTS "face": a red heart in a dark circle that gently beats
+// The HEARTS "face": our logo in a dark circle
 struct HeartsAvatar: View {
     var size: CGFloat = 44
 
     var body: some View {
-        Image(systemName: "heart.fill")
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(heartsRed.gradient)
-            .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2.5)))
+        // The official HEARTS logo mark (heart + leaf)
+        HeartsMark()
+            .padding(size * 0.2)
             .frame(width: size, height: size)
             .background(cardColor, in: Circle())
     }

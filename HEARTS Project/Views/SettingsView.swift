@@ -21,6 +21,7 @@ struct SettingsView: View {
 
     // Display
     @AppStorage("biggerText") private var biggerText = false
+    @AppStorage("seenWelcomeTour") private var seenTour = true
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -66,6 +67,17 @@ struct SettingsView: View {
                         divider
 
                         Button {
+                            seenTour = false
+                            dismiss()
+                        } label: {
+                            SettingsRow(icon: "sparkles", color: heartsBlue, title: "Show the welcome tour",
+                                        subtitle: "See the intro screens again") { EmptyView() }
+                        }
+                        .buttonStyle(PressableStyle())
+
+                        divider
+
+                        Button {
                             Task {
                                 try? await client.resetDemo()
                                 resetDone = true
@@ -76,6 +88,14 @@ struct SettingsView: View {
                         }
                         .buttonStyle(PressableStyle())
                     }
+
+                    // The official HEARTS logo
+                    Image("HeartsLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(heartsBlueBright)
+                        .frame(maxWidth: 220)
+                        .padding(.top, 10)
 
                     Text("HEARTS gives general tips from heart failure guidelines. It is not a medical device and does not replace your doctor.")
                         .font(.hearts(.subheadline))

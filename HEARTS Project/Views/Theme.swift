@@ -198,6 +198,25 @@ struct HeaderActions {
 // Our main color: a warm "heart" red
 let heartsRed = Color(red: 1.0, green: 0.32, blue: 0.40)
 
+// The blue from the official HEARTS logo, and a brighter version that shows up on black
+let heartsBlue = Color(red: 0, green: 74 / 255, blue: 173 / 255)
+let heartsBlueBright = Color(red: 64 / 255, green: 140 / 255, blue: 1)
+
+// The official logo (heart + leaf). Both are "template" images, so we can color them.
+//   HeartsMark = just the heart and leaf
+//   HeartsLogo = heart, leaf, "HEARTS", and the full name
+struct HeartsMark: View {
+    var color: Color = heartsBlueBright
+
+    var body: some View {
+        Image("HeartsMark")
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(color)
+            .accessibilityLabel("HEARTS")
+    }
+}
+
 // Our font is Nunito (free Google font, OFL license - see Fonts/Nunito-OFL.txt).
 // It's rounded and easy to read for older eyes. Loaded in HEARTS_APP.swift.
 enum HeartsFont {

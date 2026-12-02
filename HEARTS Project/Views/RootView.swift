@@ -68,10 +68,12 @@ struct WelcomeTourView: View {
     @State private var page = 0
 
     private let pages = [
+        ("logo", heartsBlueBright, "Welcome",
+         "Your heart and environment helper. HEARTS watches the air and weather around you and tells you what it means for your heart."),
         ("sun.max.fill", Color.orange, "See how today is for you",
          "The Heart Check card tells you if today looks good, if you should take it easy, or if you should be careful."),
         ("heart.text.square.fill", Color.red, "Ask HEARTS anything",
-         "Tap the heart to chat. HEARTS answers using heart failure guidelines, the air and weather around you, and your last week."),
+         "Tap the HEARTS logo in the middle of the bottom bar to chat. HEARTS answers using heart failure guidelines, the air and weather around you, and your last week."),
         ("leaf.fill", Color.green, "Your exposome",
          "Air, smog, heat, cold, humidity, pollen, and weather alerts. HEARTS watches all of them together for you."),
         ("bell.badge.fill", heartsRed, "Alerts and your profile",
@@ -85,12 +87,21 @@ struct WelcomeTourView: View {
                     let item = pages[index]
                     VStack(spacing: 24) {
                         Spacer()
-                        Image(systemName: item.0)
-                            .font(.system(size: 90))
-                            .foregroundStyle(item.1)
-                            .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2)))
-                            .padding(36)
-                            .background(cardColor, in: Circle())
+                        if item.0 == "logo" {
+                            // The official HEARTS logo
+                            Image("HeartsLogo")
+                                .resizable()
+                                .scaledToFit()
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: 340, maxHeight: 340)
+                        } else {
+                            Image(systemName: item.0)
+                                .font(.system(size: 90))
+                                .foregroundStyle(item.1)
+                                .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2)))
+                                .padding(36)
+                                .background(cardColor, in: Circle())
+                        }
                         Text(item.2)
                             .font(.hearts(.largeTitle, .heavy))
                                     .multilineTextAlignment(.center)

@@ -155,7 +155,7 @@ struct HeartTabBar: View {
         .sensoryFeedback(.selection, trigger: picked)
     }
 
-    // The big heart in the middle (it rises a little above the bar)
+    // The big HEARTS logo button in the middle (it rises a little above the bar)
     private var heartButton: some View {
         Button {
             heartTaps += 1
@@ -163,21 +163,21 @@ struct HeartTabBar: View {
         } label: {
             ZStack {
                 Circle()
-                    .stroke(heartsRed.opacity(0.5), lineWidth: 3)
+                    .stroke(heartsBlueBright.opacity(0.6), lineWidth: 3)
                     .frame(width: 86, height: 86)
                     .phaseAnimator([false, true]) { ring, grown in
                         ring.scaleEffect(grown ? 1.25 : 0.95).opacity(grown ? 0 : 0.9)
                     } animation: { _ in .easeOut(duration: 1.8) }
                 Circle()
-                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.5), heartsRed, Color(red: 0.7, green: 0.05, blue: 0.2)],
+                    .fill(LinearGradient(colors: [heartsBlueBright, heartsBlue],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 82, height: 82)
                     .overlay(Circle().stroke(Color.black, lineWidth: 5))
-                    .shadow(color: heartsRed.opacity(0.5), radius: 14, y: 4)
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 38, weight: .bold))
-                    .foregroundStyle(.white)
-                    .symbolEffect(.bounce, options: .repeat(.periodic(delay: 1.4)))
+                    .shadow(color: heartsBlue.opacity(0.6), radius: 14, y: 4)
+                // The official HEARTS logo
+                HeartsMark(color: .white)
+                    .frame(width: 46, height: 46)
+                    .offset(y: 2)
             }
             .frame(width: 96, height: 100)
             .contentShape(Circle())
@@ -185,7 +185,7 @@ struct HeartTabBar: View {
         }
         .buttonStyle(PressableStyle())
         .changeEffect(.spray(origin: .center) {
-            Image(systemName: "heart.fill").foregroundStyle(heartsRed)
+            Image(systemName: "heart.fill").foregroundStyle(heartsBlueBright)
         }, value: heartTaps)
         .sensoryFeedback(.impact(weight: .medium), trigger: heartTaps)
         .accessibilityLabel("Ask HEARTS")
