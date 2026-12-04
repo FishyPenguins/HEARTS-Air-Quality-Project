@@ -155,6 +155,7 @@ const EMBEDDING_MODEL = "gemini-embedding-001";
 const CHAT_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]; // tried in order
 const NUMBER_OF_GUIDELINES_TO_USE = 3;
 const TIMEOUT_MS = 12000; // give up on a Gemini call after 12 seconds
+const RETRY_WAIT_MS = 1500; // wait this long before retrying after a 429 or 503
 
 const INSTRUCTIONS = `You are the HEARTS assistant in an app for people with heart failure.
 Rules:
@@ -192,6 +193,10 @@ async function callGemini(env, model, action, body, timeoutMs = TIMEOUT_MS) {
         return await response.json();
       }
       lastError = "Gemini error " + response.status;
+      // 429 = too many requests, 503 = Google is busy. Waiting a moment before the second try helps.
+      if ((response.status == 429 || response.status == 503) && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_WAIT_MS));
+      }
     } catch (error) {
       lastError = "Gemini did not respond: " + error.message;
     }
