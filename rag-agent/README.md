@@ -6,7 +6,7 @@ https://hearts-rag-agent.andrewozimek01.workers.dev
 
 ## How it works
 
-1. **Search:** the patient's question plus today's conditions (AQI, heat) get turned into an embedding with Gemini and compared to every guideline. The top 3 matches are kept. The guideline for the current AQI level is always included when the air is unhealthy.
+1. **Search:** the patient's question gets turned into an embedding with Gemini and compared to every guideline. The top 3 matches are kept. Today's conditions (AQI, heat) are not mixed into the search, because they pulled unrelated questions toward the air guidelines. They go to the answer prompt instead, and the guideline for the current AQI level (or an NWS heat alert) is always included when it applies.
 2. **Attach:** those guidelines, the patient profile, and the live environment data go into the prompt.
 3. **Write:** Gemini writes a short, plain-language answer and returns which guidelines it used.
 
@@ -45,6 +45,7 @@ From that week the twin adds up risk points (heart failure class, age, recent ho
 | `GET /twin?patientId=demo-a` | One patient's twin: profile, past week, risk |
 | `POST /twin/reading` | Save today's air/weather: `{ "patientId": "demo-a", "environment": {...} }` |
 | `POST /twin/whatif` | Risk if tomorrow had certain conditions: `{ "patientId": "demo-a", "tomorrow": { "aqi": 180, "temperatureF": 95, "heatIndexF": 105, "lowF": 70 } }` |
+| `POST /twin/delete` | Delete a profile made in the app: `{ "patientId": "me-abc123" }`. Only `me-` profiles can be deleted, never the demo patients |
 | `POST /twin/reset` | Put the demo patients' pretend weeks back |
 
 `POST /ask` also takes `patientId`. When it's there, the agent adds the twin to the prompt and sends back `"twin": { "level", "reasons" }`. If the database is missing or down, chat still works without the twin.

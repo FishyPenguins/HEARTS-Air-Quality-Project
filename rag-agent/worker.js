@@ -256,7 +256,7 @@ function describeConditions(environment) {
 //
 // The risk points below are a simple scoring system we made from published research:
 //   - EPA: people with heart disease should act when the AQI is over 100
-//   - Chen et al. 2023 (51 studies, 7.5M patients): +10 ug/m3 of PM2.5 means about
+//   - Yang et al. 2023 (51 studies, 7.5M patients): +10 ug/m3 of PM2.5 means about
 //     1.3% more heart failure hospital visits/deaths within 7 days
 //   - Ni et al. 2026 (JACC): heat raises risk within 0-3 days, cold raises it 3-5 days later
 // It is an estimate to help patients understand their week, NOT a medical prediction.
@@ -526,6 +526,17 @@ async function saveProfile(env, data) {
   return id;
 }
 
+// Deletes a profile made in the app, with its readings, weights and saved questions.
+// Only "me-" profiles can be deleted, so the demo patients are always safe.
+async function deleteProfile(env, patientId) {
+  if (!patientId || !patientId.startsWith("me-")) return false;
+  for (const table of ["daily_readings", "questions", "weights"]) {
+    await env.DB.prepare("DELETE FROM " + table + " WHERE patient_id = ?").bind(patientId).run();
+  }
+  await env.DB.prepare("DELETE FROM patients WHERE id = ?").bind(patientId).run();
+  return true;
+}
+
 // Saves today's weight (one per day, the newest one wins)
 async function saveWeight(env, patientId, pounds) {
   const value = parseFloat(pounds);
@@ -690,7 +701,7 @@ function figureOutRisk(patient, days, todayDate, weights) {
   if (points >= 6) level = "high";
   else if (points >= 3) level = "medium";
 
-  // --- Rough estimate from the research (Chen et al. 2023) ---
+  // --- Rough estimate from the research (Yang et al. 2023) ---
   const pm25Values = days.map((d) => d.pm25).filter((v) => v != null);
   let airEstimate = null;
   if (pm25Values.length > 0) {
@@ -755,11 +766,10 @@ async function findGuidelines(env, question, environment, twin) {
     guidelineEmbeddings = await getEmbeddings(env, GUIDELINES.map((g) => g.title + ". " + g.when + ". " + g.text));
   }
 
-  // Make an embedding for the question + today's conditions (+ the twin's reasons if we have them)
-  let searchText = question + " " + describeConditions(environment);
-  if (twin != null) {
-    searchText += " " + twin.risk.reasons.map((r) => r.text).join(" ");
-  }
+  // Search with the question by itself. Today's air and heat are NOT mixed into the search text,
+  // because "the AQI is 40..." pulls every question (even swelling or 911) toward the AQI guidelines.
+  // The conditions still reach the answer prompt, and the must-use rules below handle bad air and heat alerts.
+  const searchText = question;
   const questionEmbedding = (await getEmbeddings(env, [searchText]))[0];
 
   // Score every guideline and sort best match first
@@ -1105,6 +1115,7 @@ setInterval(loadPatients, 30000);
 //   POST /twin/whatif       -> risk if tomorrow had certain air/weather
 //   POST /twin/reset        -> put the demo patients' pretend weeks back
 //   POST /twin/profile      -> make or update a profile typed in the app
+//   POST /twin/delete       -> delete a profile made in the app (demo patients can't be deleted)
 //   POST /twin/weight       -> save today's weight
 //   POST /speak             -> { text } -> WAV audio of a calm voice reading it (Gemini TTS)
 //   GET  /clinician         -> clinician website (live questions + patient risk). /care still works too.
@@ -1165,6 +1176,13 @@ export default {
         if (request.method == "POST" && path == "/twin/profile") {
           const id = await saveProfile(env, data);
           return reply(await buildTwin(env, id));
+        }
+
+        if (request.method == "POST" && path == "/twin/delete") {
+          if (!(data.patientId || "").startsWith("me-")) return reply({ error: "Only profiles made in the app can be deleted" }, 400);
+          if ((await getPatient(env, data.patientId)) == null) return reply({ error: "No patient with that ID" }, 404);
+          await deleteProfile(env, data.patientId);
+          return reply({ ok: true });
         }
 
         if (request.method == "POST" && path == "/twin/weight") {
