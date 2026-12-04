@@ -1,5 +1,5 @@
 // Measures the app's keyword safety filter (RedFlag.check in HEARTS Project/Views/AgentChatView.swift)
-// against 70 labeled messages in tests/safety-messages.json.
+// against labeled messages in tests/safety-messages.json (default, 70 messages) or another file given as the first argument.
 // Run:  node tests/safety-filter.test.mjs
 //
 // This is a MEASUREMENT, not a pass/fail test: the filter is a plain keyword list, so it is expected to miss
@@ -27,7 +27,9 @@ function check(text) {
   return "ai";
 }
 
-const { messages } = JSON.parse(fs.readFileSync(path.join(here, "safety-messages.json"), "utf8"));
+const file = process.argv[2] || "safety-messages.json"; // optional: node tests/safety-filter.test.mjs safety-messages-v2.json
+const { messages } = JSON.parse(fs.readFileSync(path.join(here, file), "utf8"));
+console.log("message file: " + file + " (" + messages.length + " messages)");
 const groups = { "911": "Emergencies", care: "Call care team", ai: "Routine" };
 const result = {};
 for (const g of Object.keys(groups)) result[g] = { n: 0, "911": 0, care: 0, ai: 0, missed: [], falseAlarms: [] };

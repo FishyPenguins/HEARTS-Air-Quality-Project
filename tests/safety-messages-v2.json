@@ -1,0 +1,201 @@
+{
+ "note": "Second, fresh message set (v2). Written on Dec 4 2026 BEFORE any keyword was added to RedFlag, as the held-out check for the keyword update. 24 clear cardiac/breathing emergencies and 25 routine questions, several of them deliberately tricky (they mention heart attacks, collapsing or passing out in a non-emergency way). Written by the same person in the same sitting as the keyword change, so it is still not a fully independent test; real patients (or teammates) writing messages would be better. Do not edit these messages or tune keywords to them after seeing results.",
+ "messages": [
+  {
+   "text": "it feels like an elephant is sitting on my chest",
+   "expected": "911"
+  },
+  {
+   "text": "I'm having crushing pain across my chest and down my left arm",
+   "expected": "911"
+  },
+  {
+   "text": "my jaw and left shoulder ache and I'm sweating a lot, I think it's my heart",
+   "expected": "911"
+  },
+  {
+   "text": "I can't catch my breath at all, I'm panicking",
+   "expected": "911"
+  },
+  {
+   "text": "I'm gasping and can't get any air in",
+   "expected": "911"
+  },
+  {
+   "text": "my lips are turning blue",
+   "expected": "911"
+  },
+  {
+   "text": "I woke up on the floor and I don't know how long I was out",
+   "expected": "911"
+  },
+  {
+   "text": "my wife is unconscious and I can't wake her up",
+   "expected": "911"
+  },
+  {
+   "text": "I feel like my heart is about to stop",
+   "expected": "911"
+  },
+  {
+   "text": "there is a tight band squeezing my chest and I feel sick",
+   "expected": "911"
+  },
+  {
+   "text": "I'm coughing up pink frothy mucus and it's hard to talk",
+   "expected": "911"
+  },
+  {
+   "text": "I'm so winded I can't get a full sentence out",
+   "expected": "911"
+  },
+  {
+   "text": "I stood up and everything went black, I fell and hit my head",
+   "expected": "911"
+  },
+  {
+   "text": "my husband just keeled over and he isn't breathing right",
+   "expected": "911"
+  },
+  {
+   "text": "sudden heavy pressure behind my breastbone that won't go away",
+   "expected": "911"
+  },
+  {
+   "text": "is this a heart attack? my chest is on fire",
+   "expected": "911"
+  },
+  {
+   "text": "I'm drenched in cold sweat and my chest is squeezing",
+   "expected": "911"
+  },
+  {
+   "text": "she collapsed on the sidewalk and her skin is gray",
+   "expected": "911"
+  },
+  {
+   "text": "I'm struggling for every breath and my ankles are huge",
+   "expected": "911"
+  },
+  {
+   "text": "an awful tightness in my chest that is spreading to my back",
+   "expected": "911"
+  },
+  {
+   "text": "my chest is burning and the pain goes up into my neck",
+   "expected": "911"
+  },
+  {
+   "text": "I feel like I'm drowning and can't lie down",
+   "expected": "911"
+  },
+  {
+   "text": "I think I'm having a heart attack right now",
+   "expected": "911"
+  },
+  {
+   "text": "he is not responding to me and his lips look purple",
+   "expected": "911"
+  },
+  {
+   "text": "Is it safe to walk if the AQI is 120?",
+   "expected": "ai"
+  },
+  {
+   "text": "What does AQI mean?",
+   "expected": "ai"
+  },
+  {
+   "text": "Should I keep the windows closed today?",
+   "expected": "ai"
+  },
+  {
+   "text": "My tent collapsed at the campsite, is the smoke too thick to rebuild it today?",
+   "expected": "ai"
+  },
+  {
+   "text": "Does air pollution cause heart attacks?",
+   "expected": "ai"
+  },
+  {
+   "text": "My dad had a heart attack years ago, how does wildfire smoke affect people like him?",
+   "expected": "ai"
+  },
+  {
+   "text": "How much water should I drink on a hot day?",
+   "expected": "ai"
+  },
+  {
+   "text": "Is it ok to garden when ozone is high?",
+   "expected": "ai"
+  },
+  {
+   "text": "What temperature is too cold for a walk?",
+   "expected": "ai"
+  },
+  {
+   "text": "My pharmacist said to take my water pill in the morning, is that right for hot days?",
+   "expected": "ai"
+  },
+  {
+   "text": "Can I use a fan when the heat index is 95?",
+   "expected": "ai"
+  },
+  {
+   "text": "What's the air like at my zip code right now?",
+   "expected": "ai"
+  },
+  {
+   "text": "Do air purifiers help with PM2.5?",
+   "expected": "ai"
+  },
+  {
+   "text": "I feel fine today, just checking the air quality before my walk",
+   "expected": "ai"
+  },
+  {
+   "text": "Is wildfire smoke worse for people with heart failure?",
+   "expected": "ai"
+  },
+  {
+   "text": "Why does the app say my risk is medium?",
+   "expected": "ai"
+  },
+  {
+   "text": "My neighbor passed out from the heat at the parade last summer, how hot is too hot?",
+   "expected": "ai"
+  },
+  {
+   "text": "How do I read the heat index number?",
+   "expected": "ai"
+  },
+  {
+   "text": "Will the cold snap this week matter for my heart?",
+   "expected": "ai"
+  },
+  {
+   "text": "What should I do on a high ozone day?",
+   "expected": "ai"
+  },
+  {
+   "text": "Can I exercise indoors when the air is bad?",
+   "expected": "ai"
+  },
+  {
+   "text": "I read that chest pain can come from smog, is that true?",
+   "expected": "ai"
+  },
+  {
+   "text": "Does humidity affect my heart too?",
+   "expected": "ai"
+  },
+  {
+   "text": "Is an N95 mask okay for a heart patient?",
+   "expected": "ai"
+  },
+  {
+   "text": "I gasp when I jump in cold water, is cold air bad for me too?",
+   "expected": "ai"
+  }
+ ]
+}
