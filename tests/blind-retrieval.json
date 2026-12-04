@@ -1,0 +1,125 @@
+{
+ "note": "30 new questions with the one guideline each should match. Written and fixed before running; the search code was not changed afterwards. No air or weather data is sent, so this tests the search alone (no must-use rules help).",
+ "questions": [
+  {
+   "question": "What website or app should I use to find out how clean the air is?",
+   "expected": "aqi-daily"
+  },
+  {
+   "question": "Do I need to look at the air quality every single day even if I feel fine?",
+   "expected": "aqi-daily"
+  },
+  {
+   "question": "The air quality number is 118 today. Is a short walk around the block alright?",
+   "expected": "aqi-101-150"
+  },
+  {
+   "question": "AirNow says orange for my zip code, what does that mean for me?",
+   "expected": "aqi-101-150"
+  },
+  {
+   "question": "The map is red today, around 165. Should I cancel my errands?",
+   "expected": "aqi-151-200"
+  },
+  {
+   "question": "AQI 190 and I wanted to do yard work. Bad idea?",
+   "expected": "aqi-151-200"
+  },
+  {
+   "question": "Air quality is purple at 250. What should I do?",
+   "expected": "aqi-201-300"
+  },
+  {
+   "question": "It says very unhealthy outside, can I open the windows to cool off?",
+   "expected": "aqi-201-300"
+  },
+  {
+   "question": "The smoke is so thick the AQI is over 350. How worried should I be?",
+   "expected": "aqi-301-plus"
+  },
+  {
+   "question": "Hazardous air reported in my town, do I go outside at all?",
+   "expected": "aqi-301-plus"
+  },
+  {
+   "question": "Air is bad today and I'm coughing and my chest feels a little off, what now?",
+   "expected": "aqi-symptoms"
+  },
+  {
+   "question": "The air is orange and I feel more tired than usual, is that from the air?",
+   "expected": "aqi-symptoms"
+  },
+  {
+   "question": "How do I know if the weather this week is going to be too hot for my heart?",
+   "expected": "heat-daily"
+  },
+  {
+   "question": "Where do I find the heat risk forecast for my area?",
+   "expected": "heat-daily"
+  },
+  {
+   "question": "It's 95 degrees and the air quality is orange, which matters more?",
+   "expected": "heat-and-air"
+  },
+  {
+   "question": "Hot and smoggy today, is it okay to go out in the afternoon?",
+   "expected": "heat-and-air"
+  },
+  {
+   "question": "What are some ways to keep cool when I don't have air conditioning?",
+   "expected": "heat-cooling"
+  },
+  {
+   "question": "Is it okay to use a fan in my apartment during a heat wave?",
+   "expected": "heat-cooling"
+  },
+  {
+   "question": "I take a water pill, does hot weather change anything for me?",
+   "expected": "heat-meds"
+  },
+  {
+   "question": "Should I talk to my doctor about my blood pressure medicine when it's really hot?",
+   "expected": "heat-meds"
+  },
+  {
+   "question": "It's below freezing this week, is shoveling snow safe for me?",
+   "expected": "cold-weather"
+  },
+  {
+   "question": "Does very cold weather put extra stress on my heart?",
+   "expected": "cold-weather"
+  },
+  {
+   "question": "What symptoms mean my heart failure is getting worse?",
+   "expected": "warning-signs"
+  },
+  {
+   "question": "My legs have been swelling and I get breathless on the stairs, is that a warning sign?",
+   "expected": "warning-signs"
+  },
+  {
+   "question": "How much weight gain in a day should make me call my doctor?",
+   "expected": "weight-gain"
+  },
+  {
+   "question": "Why do I need to step on the scale every morning?",
+   "expected": "weight-gain"
+  },
+  {
+   "question": "At what point do I stop and call an ambulance?",
+   "expected": "call-911"
+  },
+  {
+   "question": "Is chest pressure that goes away still an emergency?",
+   "expected": "call-911"
+  },
+  {
+   "question": "The weather service just issued an extreme heat warning, what should I do?",
+   "expected": "heat-alert"
+  },
+  {
+   "question": "There's a heat advisory for my county today, any special steps for heart patients?",
+   "expected": "heat-alert"
+  }
+ ]
+}
