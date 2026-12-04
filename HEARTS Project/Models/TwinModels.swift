@@ -73,7 +73,7 @@ struct TwinReason: Codable, Hashable {
     let points: Int
 }
 
-// Rough estimate from the research (Chen et al. 2023)
+// Rough estimate from the research (Yang et al. 2023)
 struct TwinAirEstimate: Codable {
     let averagePm25: Double
     let extraRiskPercent: Double
