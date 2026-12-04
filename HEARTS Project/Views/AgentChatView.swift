@@ -277,15 +277,14 @@ struct AgentChatView: View {
     }
 }
 
-// The HEARTS "face": a red heart in a dark circle that gently beats
+// The HEARTS "face": our logo in a dark circle
 struct HeartsAvatar: View {
     var size: CGFloat = 44
 
     var body: some View {
-        Image(systemName: "heart.fill")
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(heartsRed.gradient)
-            .symbolEffect(.bounce, options: .repeat(.periodic(delay: 2.5)))
+        // The official HEARTS logo mark (heart + leaf)
+        HeartsMark()
+            .padding(size * 0.2)
             .frame(width: size, height: size)
             .background(cardColor, in: Circle())
     }
@@ -386,7 +385,21 @@ enum RedFlag {
         let t = text.lowercased()
         let emergency = ["chest pain", "chest hurts", "chest pressure", "faint", "passed out", "pass out",
                          "can't breathe", "cant breathe", "cannot breathe", "can not breathe", "struggling to breathe",
-                         "severe shortness of breath", "severely short of breath", "very short of breath"]
+                         "severe shortness of breath", "severely short of breath", "very short of breath",
+                         // chest tightness, squeezing and heart attack wording
+                         "chest feels tight", "chest is tight", "chest tightness", "tightness in my chest", "tight chest",
+                         "squeezing my chest", "chest is squeezing", "pressure in my chest", "pressure on my chest",
+                         "sitting on my chest", "crushing", "having a heart attack", "is this a heart attack",
+                         "think it's a heart attack", "think its a heart attack", "heart attack right now",
+                         "pain in my left arm", "left arm hurts", "left arm pain", "down my left arm", "cold sweat",
+                         "heart is going to stop", "heart stopped", "heart stopping",
+                         // can't get air in
+                         "gasping", "gasp for air", "suffocat", "can't catch my breath", "cant catch my breath",
+                         "cannot catch my breath", "can't talk", "can't speak", "full sentence",
+                         // collapse, unresponsive, blue lips, pink foam
+                         "collapsed", "blacked out", "black out", "unconscious", "unresponsive", "isn't responding",
+                         "not responding", "can't wake", "cannot wake", "won't wake", "blue lips", "lips are blue",
+                         "lips turning blue", "turning blue", "pink foam", "pink frothy"]
         let callCareTeam = ["short of breath", "shortness of breath", "trouble breathing", "hard to breathe",
                             "swollen", "swelling", "gained weight", "weight gain", "gained 2", "gained 3", "gained 5",
                             "dizzy", "light headed", "lightheaded", "racing heart", "heart is racing", "pounding heart"]
