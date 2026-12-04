@@ -151,6 +151,7 @@ struct ProfileEditorView: View {
     @State private var form = ProfileForm()
     @State private var saving = false
     @State private var errorText: String?
+    @State private var confirmDelete = false
 
     private let nyhaWords = [
         (1, "No trouble with normal activity"),
@@ -244,6 +245,19 @@ struct ProfileEditorView: View {
                     .buttonStyle(HeartsButtonStyle())
                     .disabled(!form.isReady || saving)
                     .opacity(form.isReady ? 1 : 0.5)
+
+                    // Only profiles made in the app can be deleted (not the demo patients)
+                    if let existing, existing.id.hasPrefix("me-") {
+                        Button {
+                            confirmDelete = true
+                        } label: {
+                            Text("Delete my profile")
+                                .font(.hearts(.headline, .semibold))
+                                .foregroundStyle(heartsRed)
+                                .padding(.vertical, 10)
+                        }
+                        .buttonStyle(PressableStyle())
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -255,6 +269,12 @@ struct ProfileEditorView: View {
         }
         .onAppear {
             if let existing { form = ProfileForm(patient: existing) }
+        }
+        .confirmationDialog("Delete your profile?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete profile", role: .destructive) { deleteProfile() }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("This removes your profile, weights, and saved questions. It can't be undone.")
         }
     }
 
@@ -299,6 +319,19 @@ struct ProfileEditorView: View {
                     .background(heartsRed, in: Circle())
             }
             .buttonStyle(PressableStyle())
+        }
+    }
+
+    private func deleteProfile() {
+        guard let existing else { return }
+        errorText = nil
+        Task {
+            do {
+                try await store.deleteProfile(id: existing.id)
+                onSaved()
+            } catch {
+                errorText = "Couldn't delete. Check your internet and try again."
+            }
         }
     }
 
