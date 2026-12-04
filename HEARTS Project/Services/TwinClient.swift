@@ -41,6 +41,11 @@ struct TwinClient {
         try await post("twin/weight", body: ["patientId": patientId, "pounds": pounds])
     }
 
+    // Deletes a profile made in the app (demo patients can't be deleted)
+    func deleteProfile(id: String) async throws {
+        let _: [String: Bool] = try await post("twin/delete", body: ["patientId": id])
+    }
+
     // Puts the demo patients' pretend weeks back
     func resetDemo() async throws {
         let _: [String: Bool] = try await post("twin/reset", body: [:])

@@ -47,6 +47,13 @@ final class PatientStore {
             twin = try await twinClient.twin(for: patientId)
             errorText = nil
         } catch {
+            // Our own profile was deleted somewhere else, so go back to the demo patient
+            if patientId.hasPrefix("me-"), (error as? HeartsAgentError)?.message == "No patient with that ID" {
+                UserDefaults.standard.removeObject(forKey: "myProfileId")
+                UserDefaults.standard.removeObject(forKey: "twinPatientId")
+                twin = try? await twinClient.twin(for: patientId)
+                if twin != nil { errorText = nil; return }
+            }
             if twin == nil { errorText = "Couldn't load today's information. Check your internet connection." }
         }
     }
@@ -97,6 +104,19 @@ final class PatientStore {
         UserDefaults.standard.set(saved.patient.id, forKey: "twinPatientId")
         twin = saved
         await refresh(force: false)
+    }
+
+    // Deletes the patient's own profile (here and in the cloud). If it was the one on screen,
+    // the app goes back to the first demo patient.
+    func deleteProfile(id: String) async throws {
+        guard id.hasPrefix("me-") else { return }
+        try await twinClient.deleteProfile(id: id)
+        UserDefaults.standard.removeObject(forKey: "myProfileId")
+        if patientId == id {
+            UserDefaults.standard.removeObject(forKey: "twinPatientId")
+            twin = nil
+        }
+        await loadTwin()
     }
 
     // Live warnings for the Alerts tab (from the weather service + our exposome checks)
