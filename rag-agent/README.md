@@ -46,6 +46,7 @@ From that week the twin adds up risk points (heart failure class, age, recent ho
 | `POST /twin/reading` | Save today's air/weather: `{ "patientId": "demo-a", "environment": {...} }` |
 | `POST /twin/whatif` | Risk if tomorrow had certain conditions: `{ "patientId": "demo-a", "tomorrow": { "aqi": 180, "temperatureF": 95, "heatIndexF": 105, "lowF": 70 } }` |
 | `POST /twin/delete` | Delete a profile made in the app: `{ "patientId": "me-abc123" }`. Only `me-` profiles can be deleted, never the demo patients |
+| `POST /retrieve` | Search only, no AI answer: `{ "question": "..." }` returns the 3 best-matching guideline ids. Used by `tests/retrieval-test.mjs` |
 | `POST /twin/reset` | Put the demo patients' pretend weeks back |
 
 `POST /ask` also takes `patientId`. When it's there, the agent adds the twin to the prompt and sends back `"twin": { "level", "reasons" }`. If the database is missing or down, chat still works without the twin.

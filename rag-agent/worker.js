@@ -152,7 +152,7 @@ const GUIDELINES = [
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
 const EMBEDDING_MODEL = "gemini-embedding-001";
-const CHAT_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"]; // tried in order
+const CHAT_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]; // tried in order
 const NUMBER_OF_GUIDELINES_TO_USE = 3;
 const TIMEOUT_MS = 12000; // give up on a Gemini call after 12 seconds
 const RETRY_WAIT_MS = 1500; // wait this long before retrying after a 429 or 503
@@ -834,6 +834,15 @@ async function writeAnswer(env, question, patient, environment, matches, twin) {
 }
 
 
+// If every Gemini model is busy (free-tier limits), the patient still gets something useful:
+// the cited guideline that matched their question, in its own words. No made-up text.
+function guidelinesOnlyAnswer(matches) {
+  const best = matches[0].guideline;
+  return "The AI helper is busy right now, so here is what the guidelines say. " + best.title + ": " + best.text +
+    " If you have chest pain, faint, or can't breathe, call 911.";
+}
+
+
 // ===================== VOICE =====================
 // Voice mode in the app: Gemini reads the answer out loud in a calm, older woman's voice.
 // Gemini sends back raw audio (24 kHz, 16-bit, mono), so we add a WAV header the iPad can play.
@@ -1114,6 +1123,7 @@ setInterval(loadPatients, 30000);
 //
 //   GET  /                  -> is the agent running?
 //   POST /ask               -> chat with the agent (send patientId to use the twin)
+//   POST /retrieve          -> { question } -> the 3 best-matching guidelines, no AI answer (for testing)
 //   GET  /twin/patients     -> list of demo patients
 //   GET  /twin?patientId=   -> the patient's twin (profile, last 7 days, risk)
 //   POST /twin/reading      -> save today's air/weather for a patient
@@ -1241,6 +1251,19 @@ export default {
       }
     }
 
+    // ---------- Search only (no AI answer): which guidelines match a question? Used for testing. ----------
+    if (request.method == "POST" && path == "/retrieve") {
+      const data = await request.json().catch(() => ({}));
+      const question = (data.question || "").trim();
+      if (question == "") return reply({ error: "Missing question" }, 400);
+      try {
+        const matches = await findGuidelines(env, question, data.environment || {}, null);
+        return reply({ matches: matches.map((m) => ({ id: m.guideline.id, score: Math.round(m.score * 100) / 100 })) });
+      } catch (error) {
+        return reply({ error: error.message }, 502);
+      }
+    }
+
     // ---------- Chat route ----------
     if (request.method != "POST" || path != "/ask") {
       return reply({ error: "Use POST /ask" }, 404);
@@ -1268,7 +1291,15 @@ export default {
 
     try {
       const matches = await findGuidelines(env, question, environment, twin);
-      const result = await writeAnswer(env, question, patient, environment, matches, twin);
+      let result;
+      let busy = false;
+      try {
+        result = await writeAnswer(env, question, patient, environment, matches, twin);
+      } catch (error) {
+        console.log("Using guidelines-only answer: " + error.message);
+        result = { answer: guidelinesOnlyAnswer(matches), model: "guidelines-only" };
+        busy = true;
+      }
 
       // Save the question so clinicians see it on the /clinician page
       if (twin != null) {
@@ -1282,6 +1313,7 @@ export default {
       return reply({
         answer: result.answer,
         model: result.model,
+        busy: busy,
         sources: matches.map((m) => ({
           id: m.guideline.id,
           title: m.guideline.title,
